@@ -83,23 +83,42 @@ internal static class Input_GetKeyDown_Patch
 /// <summary>
 /// Mods that check their menu modifier through a small helper of their own (inlined Input.GetKey calls are not always
 /// patchable): optional targets by name, no reference to those mods.
+/// <para>
+/// DrakeModsLibs is compiled into each Drake mod, so there is one copy of the helper per mod: every copy is patched.
+/// Like <see cref="ModMessageCard_Patch"/>, this waits for <see cref="TestLabPlugin"/>'s Start (every mod loaded).
+/// </para>
 /// </summary>
 [HarmonyPatch]
 internal static class ModKeyHelper_Patch
 {
+    internal static bool Ready;
+
     private static readonly (string type, string method)[] Targets = { ("DrakeModsLibs.Input.MenuKeyBinding", "IsTokenHeld") };
 
     private static IEnumerable<MethodBase> TargetMethods()
     {
         foreach (var (type, method) in Targets)
         {
-            var m = AccessTools.TypeByName(type) is { } t ? AccessTools.Method(t, method, new[] { typeof(string) }) : null;
-            if (m != null)
-                yield return m;
+            foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                Type? t;
+                try
+                {
+                    t = asm.GetType(type, false);
+                }
+                catch
+                {
+                    continue;
+                }
+
+                var m = t != null ? AccessTools.Method(t, method, new[] { typeof(string) }) : null;
+                if (m != null)
+                    yield return m;
+            }
         }
     }
 
-    private static bool Prepare() => TargetMethods().Any();
+    private static bool Prepare() => Ready && TargetMethods().Any();
 
     private static void Postfix(string token, ref bool __result)
     {

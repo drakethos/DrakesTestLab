@@ -52,6 +52,9 @@ public partial class TestLabPlugin : BaseUnityPlugin
         Util.ModLoadTimer.Close();
         Automation.ModMessageCard_Patch.Ready = true;
         _harmony.CreateClassProcessor(typeof(Automation.ModMessageCard_Patch)).Patch();
+        // DrakeModsLibs is compiled into each Drake mod: patch every mod's copy of the key helper, now that all are loaded.
+        Automation.ModKeyHelper_Patch.Ready = true;
+        _harmony.CreateClassProcessor(typeof(Automation.ModKeyHelper_Patch)).Patch();
     }
 
     // a config file change seen by the hot-reload watcher (off the main thread) is applied here
