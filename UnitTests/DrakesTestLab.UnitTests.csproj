@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Plain-C# logic only (no Unity / BepInEx): the files below are linked from the mod. Run: dotnet test UnitTests -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>DrakesTestLab.UnitTests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Util\RingBuffer.cs" Link="Linked\RingBuffer.cs" />
+    <Compile Include="..\Automation\RepeatTracker.cs" Link="Linked\RepeatTracker.cs" />
+    <Compile Include="..\Automation\TestStatus.cs" Link="Linked\TestStatus.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.*" />
+    <PackageReference Include="xunit" Version="2.*" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.*" />
+  </ItemGroup>
+</Project>

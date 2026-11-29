@@ -50,6 +50,15 @@ internal static class TestRunner
     private static TestResult? _current;
     private static bool _quitHooked;
 
+    /// <summary>Repeat bookkeeping of the current (or last) run: how many iterations were asked for, which one is running, the tally. Null before any run.</summary>
+    public static RepeatTracker? Repeat { get; private set; }
+
+    /// <summary>The Repeat field on the Tests tab: runs started from the UI use it. Starts at [Automation] RepeatCount.</summary>
+    public static int UiRepeat { get; set; } = -1;
+
+    /// <summary>"iteration 2/5: " while a repeat run is going, else "" (prefixed to the status line).</summary>
+    private static string IterTag => Repeat is { Repeating: true } r && Running ? $"[{r.CurrentLabel}] " : "";
+
     /// <summary>Off, Failures or Always: the -testlab-screenshots switch, else [Automation] Screenshots.</summary>
     public static string ScreenshotMode
     {
@@ -85,6 +94,17 @@ internal static class TestRunner
             var want = args.TryGetValue("pitch", out var w) ? Convert.ToSingle(w, System.Globalization.CultureInfo.InvariantCulture) : 0f;
             var tol = args.TryGetValue("tolerance", out var t) ? Convert.ToSingle(t, System.Globalization.CultureInfo.InvariantCulture) : 3f;
             return (Mathf.Abs(actual - want) <= tol ? "near " : "off ") + actual.ToString("F1", System.Globalization.CultureInfo.InvariantCulture);
+        }, "DrakesTestLab");
+        // log buffer, for the meta suite: how many lines are kept and the cap; write N lines through the lab's own BepInEx source
+        TestHooks.Register("testlab.logLinesKept", _ => { LogCapture.Instance.Drain(); return LogCapture.Instance.Entries.Count; }, "DrakesTestLab");
+        TestHooks.Register("testlab.logCapacity", _ => { LogCapture.Instance.Drain(); return LogCapture.Instance.Entries.Capacity; }, "DrakesTestLab");
+        TestHooks.Register("testlab.logSpam", args =>
+        {
+            var n = args.TryGetValue("count", out var c) ? Convert.ToInt32(c, CultureInfo.InvariantCulture) : 1000;
+            for (var i = 0; i < n; i++)
+                TestLabPlugin.Log?.LogInfo("logSpam line " + i);
+            LogCapture.Instance.Drain();
+            return n;
         }, "DrakesTestLab");
         TestHooks.Register("testlab.inventoryCount", _ => Player.m_localPlayer != null ? Player.m_localPlayer.GetInventory().NrOfItems() : -1, "DrakesTestLab");
 
@@ -198,11 +218,16 @@ internal static class TestRunner
             LastRun.Add(_current);
         }
 
-        var done = new HashSet<string>(LastRun.ConvertAll(r => Key(r.Suite, r.Test)), StringComparer.OrdinalIgnoreCase);
+        // a test repeated N times is planned N times: match planned and finished by count, not just by name
+        var done = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var r in LastRun)
+            done[Key(r.Suite, r.Test)] = (done.TryGetValue(Key(r.Suite, r.Test), out var n0) ? n0 : 0) + 1;
         foreach (var (suite, test) in _planned)
         {
-            if (!done.Contains(Key(suite, test)))
-                LastRun.Add(new TestResult { Suite = suite, Test = test, Status = TestStatus.Skipped, Reason = "game closed before this test ran" });
+            if (done.TryGetValue(Key(suite, test), out var left) && left > 0)
+                done[Key(suite, test)] = left - 1;
+            else
+                LastRun.Add(new TestResult { Suite = suite, Test = test, Status = TestStatus.Skipped, Reason = "game closed before this test ran", Iteration = Repeat?.Current ?? 1, Iterations = Repeat?.Total ?? 1 });
         }
 
         WriteResults(complete: false);
@@ -278,12 +303,12 @@ internal static class TestRunner
 
     // ------------------------------------------------------------------ entry points
 
-    public static void RunAll(bool unattended = false) => Start(Plan(Suites, null), unattended);
+    public static void RunAll(bool unattended = false) => Start(Plan(Suites, null), unattended, UiRepeatOrNull);
 
-    public static void RunSuite(SuiteDef suite) => Start(Plan(new List<SuiteDef> { suite }, null), false);
+    public static void RunSuite(SuiteDef suite) => Start(Plan(new List<SuiteDef> { suite }, null), false, UiRepeatOrNull);
 
     public static void RunTest(SuiteDef suite, TestDef test) =>
-        Start(new List<(SuiteDef, List<TestDef>)> { (suite, new List<TestDef> { test }) }, false);
+        Start(new List<(SuiteDef, List<TestDef>)> { (suite, new List<TestDef> { test }) }, false, UiRepeatOrNull);
 
     public static void RunFailed()
     {
@@ -295,7 +320,7 @@ internal static class TestRunner
                 plan.Add((suite, tests));
         }
 
-        Start(plan, false);
+        Start(plan, false, UiRepeatOrNull);
     }
 
     /// <summary>Server connect mode could not reach the server: record it as a failed test with a failed assert, write the
@@ -306,6 +331,7 @@ internal static class TestRunner
         var result = new TestResult { Suite = "ServerConnect", Test = "Connect", Status = TestStatus.Failed, Reason = reason };
         result.Asserts.Add(new AssertResult { Description = "connected to the test server", Passed = false, Detail = reason });
         LastRun = new List<TestResult> { result };
+        Repeat = null;
         _planned = new List<(string, string)> { (result.Suite, result.Test) };
         _runStamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
         WriteResults(complete: true);
@@ -395,7 +421,11 @@ internal static class TestRunner
         TestLabPlugin.Log?.LogInfo($"Automation: running {plan.Sum(p => p.Item2.Count)} test(s) from {plan.Count} suite(s) on launch ({what}).");
         // -testlab-attended: a person is at the keyboard (manual suites): checkpoints ask, manual-only tests run, the game stays open
         var attended = CommandLine.Has("-testlab-attended");
-        Start(plan, unattended: !attended);
+        // -testlab-repeat N: the whole plan N times in this game (default [Automation] RepeatCount); -testlab-repeat-stop: stop at the first failure
+        var repeat = RepeatTracker.Parse(CommandLine.Value("-testlab-repeat"));
+        if (CommandLine.Has("-testlab-repeat") && repeat == null)
+            TestLabPlugin.Log?.LogWarning("-testlab-repeat needs a whole number of 1 or more; running once (or [Automation] RepeatCount times).");
+        Start(plan, unattended: !attended, repeat);
     }
 
     /// <summary>
@@ -480,25 +510,33 @@ internal static class TestRunner
         return plan;
     }
 
-    private static void Start(List<(SuiteDef suite, List<TestDef> tests)> plan, bool unattended)
+    /// <summary>repeat: how many times to run the whole plan (the Repeat field, -testlab-repeat); null = [Automation] RepeatCount.</summary>
+    private static void Start(List<(SuiteDef suite, List<TestDef> tests)> plan, bool unattended, int? repeat = null)
     {
         if (Running || ToolboxHost.Instance == null)
             return;
-        ToolboxHost.Instance.StartCoroutine(Run(plan, unattended));
+        var cfg = TestLabConfig.Instance;
+        var tracker = new RepeatTracker(repeat ?? cfg.RepeatCount.Value, cfg.RepeatStopOnFailure.Value || CommandLine.Has("-testlab-repeat-stop"));
+        ToolboxHost.Instance.StartCoroutine(Run(plan, unattended, tracker));
     }
+
+    /// <summary>The count a run started from the UI uses: the Repeat field, else the config.</summary>
+    private static int? UiRepeatOrNull => UiRepeat >= 1 ? UiRepeat : null;
 
     // ------------------------------------------------------------------ the run
 
-    private static IEnumerator Run(List<(SuiteDef suite, List<TestDef> tests)> plan, bool unattended)
+    private static IEnumerator Run(List<(SuiteDef suite, List<TestDef> tests)> plan, bool unattended, RepeatTracker repeat)
     {
         Running = true;
         StopRequested = false;
+        Repeat = repeat;
         LastRun = new List<TestResult>();
         _current = null;
         _planned = new List<(string, string)>();
-        foreach (var (s, ts) in plan)
-            foreach (var t in ts)
-                _planned.Add((s.Name, t.Name));
+        for (var n = 0; n < repeat.Total; n++)
+            foreach (var (s, ts) in plan)
+                foreach (var t in ts)
+                    _planned.Add((s.Name, t.Name));
         if (!_quitHooked)
         {
             Application.quitting += OnQuitting;
@@ -542,66 +580,85 @@ internal static class TestRunner
             Record(new TestResult { Suite = name, Test = "(suite)", Status = TestStatus.Failed, Reason = $"suite '{name}' was requested but is not in {SuiteLoader.Folder}" });
         _missing.Clear();
 
-        foreach (var (suite, tests) in plan)
+        // the whole plan, Total times (1 = a normal run). The loop is bounded by Total, so a relog or reset test cannot
+        // make it go on: each iteration ends when its tests have run (every step has a timeout), then the next starts.
+        while (repeat.BeginIteration())
         {
-            if (StopRequested)
-                break;
-
-            var skip = suite.LoadError.Length > 0 ? suite.LoadError : ModEnvironment.MissingMods(suite);
-            if (skip != null)
+            if (repeat.Current > 1)
             {
-                foreach (var t in tests)
-                    Record(new TestResult { Suite = suite.Name, Test = t.Name, Status = TestStatus.Skipped, Reason = skip });
-                continue;
+                // fresh start for the next pass: nothing from the last one (config overrides, peers, held keys, a pending check) carries over
+                TestLabPlugin.Log?.LogInfo($"Automation: {repeat.CurrentLabel} starting.");
+                yield return BetweenIterations(repeat);
+                if (repeat.Halted)
+                    break;
             }
 
-            foreach (var o in suite.ConfigOverrides)
+            foreach (var (suite, tests) in plan)
             {
-                var err = ModEnvironment.Set(o.Guid, o.Section, o.Key, o.Value);
-                if (err.Length > 0)
-                    TestLabPlugin.Log?.LogWarning($"Suite '{suite.Name}': {err}");
-            }
-
-            foreach (var test in tests)
-            {
-                if (StopRequested)
+                if (StopRequested || repeat.Halted)
                     break;
 
-                if (test.LoadError.Length > 0)
+                var skip = suite.LoadError.Length > 0 ? suite.LoadError : ModEnvironment.MissingMods(suite);
+                if (skip != null)
                 {
-                    Record(new TestResult { Suite = suite.Name, Test = test.Name, Status = TestStatus.Failed, Reason = "could not read the test: " + test.LoadError });
+                    foreach (var t in tests)
+                        Record(new TestResult { Suite = suite.Name, Test = t.Name, Status = TestStatus.Skipped, Reason = skip });
                     continue;
                 }
 
-                if (unattended && test.ManualOnly)
+                foreach (var o in suite.ConfigOverrides)
                 {
-                    Record(new TestResult { Suite = suite.Name, Test = test.Name, Status = TestStatus.Skipped, Reason = "manual-only test" });
-                    continue;
+                    var err = ModEnvironment.Set(o.Guid, o.Section, o.Key, o.Value);
+                    if (err.Length > 0)
+                        TestLabPlugin.Log?.LogWarning($"Suite '{suite.Name}': {err}");
                 }
 
-                // drive the test by hand: an exception thrown inside a nested coroutine would end this whole run silently
-                // (the game sits there with nothing running), so a crash fails this one test and the run goes on
-                var routine = RunOne(suite, test, unattended);
-                while (true)
+                foreach (var test in tests)
                 {
-                    bool more;
-                    try
-                    {
-                        more = routine.MoveNext();
-                    }
-                    catch (Exception ex)
-                    {
-                        RecordRunnerCrash(suite, test, ex);
+                    if (StopRequested || repeat.Halted)
                         break;
+
+                    if (test.LoadError.Length > 0)
+                    {
+                        Record(new TestResult { Suite = suite.Name, Test = test.Name, Status = TestStatus.Failed, Reason = "could not read the test: " + test.LoadError });
+                        continue;
                     }
 
-                    if (!more)
-                        break;
-                    yield return routine.Current;
+                    if (unattended && test.ManualOnly)
+                    {
+                        Record(new TestResult { Suite = suite.Name, Test = test.Name, Status = TestStatus.Skipped, Reason = "manual-only test" });
+                        continue;
+                    }
+
+                    // drive the test by hand: an exception thrown inside a nested coroutine would end this whole run silently
+                    // (the game sits there with nothing running), so a crash fails this one test and the run goes on
+                    var routine = RunOne(suite, test, unattended);
+                    while (true)
+                    {
+                        bool more;
+                        try
+                        {
+                            more = routine.MoveNext();
+                        }
+                        catch (Exception ex)
+                        {
+                            RecordRunnerCrash(suite, test, ex);
+                            break;
+                        }
+
+                        if (!more)
+                            break;
+                        yield return routine.Current;
+                    }
                 }
+
+                ModEnvironment.RestoreAll();
             }
 
-            ModEnvironment.RestoreAll();
+            if (StopRequested)
+                repeat.Halt("stopped");
+            if (repeat.Halted)
+                break;
         }
 
         ModEnvironment.RestoreAll();
@@ -618,6 +675,56 @@ internal static class TestRunner
             var failed = LastRun.Exists(r => r.Status == TestStatus.Failed);
             yield return new WaitForSecondsRealtime(1f);
             Application.Quit(failed ? 1 : 0);
+        }
+    }
+
+    /// <summary>
+    /// Between two iterations of a repeat run: drop everything the last pass could have left behind (config overrides, virtual
+    /// peers, held keys, a pending manual check, the language) and wait for the world to be playable again, which a relog or
+    /// session-reset test in the plan may have just left half loaded. Waits at most 180 s: if the world does not come back
+    /// the repeat run halts with a failed "Repeat" result instead of running tests in a dead world or waiting forever.
+    /// </summary>
+    private static IEnumerator BetweenIterations(RepeatTracker repeat)
+    {
+        _stage = "between iterations";
+        _current = null;
+        CheckpointPending = false;
+        WaitingForNext = false;
+        try
+        {
+            ModEnvironment.TestScope = false;
+            ModEnvironment.RestoreAll();
+            VirtualPeers.LeaveAll();
+            HeldKeys.ReleaseAll();
+            LanguageSwitch.Restore();
+        }
+        catch (Exception ex)
+        {
+            TestLabPlugin.Log?.LogWarning($"Clean-up between iterations failed: {ex.Message}");
+        }
+
+        Status = $"[{repeat.CurrentLabel}] waiting for the world to be ready...";
+        var stable = 0f;
+        var waited = 0f;
+        while (waited < 180f && stable < 2f)
+        {
+            if (StopRequested)
+                yield break;
+            var p = Player.m_localPlayer;
+            if (p != null && !p.InIntro() && !p.IsTeleporting() && !CaseRunner.Running && !ArenaBuilder.Busy && ZNetScene.instance != null)
+                stable += Time.unscaledDeltaTime;
+            else
+                stable = 0f;
+            waited += Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        if (stable < 2f)
+        {
+            var reason = $"the world was not ready again within 180 s before {repeat.CurrentLabel}";
+            TestLabPlugin.Log?.LogError("Automation: " + reason);
+            Record(new TestResult { Suite = "Repeat", Test = repeat.CurrentLabel, Status = TestStatus.Failed, Reason = reason });
+            repeat.Halt(reason);
         }
     }
 
@@ -652,6 +759,8 @@ internal static class TestRunner
     {
         _stage = "starting";
         var result = new TestResult { Suite = suite.Name, Test = test.Name, Status = TestStatus.Running };
+        result.Iteration = Repeat?.Current ?? 1;
+        result.Iterations = Repeat?.Total ?? 1;
         Latest[Key(suite.Name, test.Name)] = result;
         _current = result;
         var timeout = test.TimeoutSeconds > 0 ? test.TimeoutSeconds : TestLabConfig.Instance.TestTimeout.Value;
@@ -671,7 +780,10 @@ internal static class TestRunner
         if (TestLabConfig.Instance.CountObjects.Value)
             result.CensusBefore = ObjectCensus.Take();
         result.FrameMark = FrameProfiler.Mark();
-        Status = $"{suite.Name} / {test.Name}: setting up";
+        Status = $"{IterTag}{suite.Name} / {test.Name}: setting up";
+
+        if (Repeat is { Repeating: true } rp)
+            ctx.Log(rp.CurrentLabel);
 
         _stage = "resetting";
         if (suite.ResetBetweenTests)
@@ -705,7 +817,7 @@ internal static class TestRunner
 
             var step = test.Steps[i];
             var label = $"step {i + 1}/{test.Steps.Count}: {J.Describe(step)}";
-            Status = $"{suite.Name} / {test.Name}: {label}";
+            Status = $"{IterTag}{suite.Name} / {test.Name}: {label}";
 
             if (StepMode && !unattended)
             {
@@ -774,7 +886,7 @@ internal static class TestRunner
         if (failure.Length == 0)
         {
             _stage = "checking the results";
-            Status = $"{suite.Name} / {test.Name}: checking";
+            Status = $"{IterTag}{suite.Name} / {test.Name}: checking";
             foreach (var a in test.Asserts)
                 result.Asserts.Add(Asserts.Evaluate(a, ctx));
         }
@@ -834,6 +946,15 @@ internal static class TestRunner
     /// <summary>Records a finished test and rewrites the results files, so a run cut short keeps what it did.</summary>
     private static void Record(TestResult r)
     {
+        if (Repeat != null)
+        {
+            r.Iteration = Math.Max(1, Repeat.Current);
+            r.Iterations = Repeat.Total;
+            // a failure with RepeatStopOnFailure halts the run here; the loops in Run check it before the next test
+            if (Repeat.Record(r.Suite, r.Test, r.Status))
+                TestLabPlugin.Log?.LogWarning("Automation: " + Repeat.HaltReason);
+        }
+
         LastRun.Add(r);
         Latest[Key(r.Suite, r.Test)] = r;
         if (r == _current)
@@ -912,7 +1033,8 @@ internal static class TestRunner
         var passed = LastRun.FindAll(r => r.Status == TestStatus.Passed).Count;
         var failed = LastRun.FindAll(r => r.Status == TestStatus.Failed).Count;
         var skipped = LastRun.FindAll(r => r.Status == TestStatus.Skipped).Count;
-        LastSummary = $"{passed} passed, {failed} failed, {skipped} skipped.";
+        LastSummary = $"{passed} passed, {failed} failed, {skipped} skipped."
+            + (Repeat is { Repeating: true } rs ? " " + rs.Summary() : "");
 
         try
         {
@@ -973,12 +1095,27 @@ internal static class TestRunner
         sb.Append($"  \"modLoadBeforeSeconds\": {ModLoadTimer.BeforeSeconds.ToString("0.00", inv)},\n");
         sb.Append($"  \"modLoad\": {ModLoadTimer.ToJson(Esc)},\n");
         sb.Append($"  \"passed\": {passed},\n  \"failed\": {failed},\n  \"skipped\": {skipped},\n");
+        if (Repeat is { Repeating: true } rj)
+        {
+            sb.Append($"  \"repeat\": {{ \"iterations\": {rj.Total}, \"started\": {rj.Started}, \"stopOnFailure\": {(rj.StopOnFailure ? "true" : "false")}, ");
+            sb.Append($"\"haltedEarly\": {(rj.Halted ? "true" : "false")}, \"haltReason\": \"{Esc(rj.HaltReason)}\", \"summary\": \"{Esc(rj.Summary())}\", \"flaky\": {rj.FlakyCount}, \"tests\": [");
+            var first = true;
+            foreach (var t in rj.Tallies)
+            {
+                sb.Append(first ? "" : ", ").Append($"{{ \"suite\": \"{Esc(t.Suite)}\", \"test\": \"{Esc(t.Test)}\", \"passed\": {t.Passed}, \"failed\": {t.Failed}, \"skipped\": {t.Skipped}, \"flaky\": {(t.Flaky ? "true" : "false")} }}");
+                first = false;
+            }
+
+            sb.Append("] },\n");
+        }
+
         sb.Append("  \"tests\": [\n");
         for (var i = 0; i < LastRun.Count; i++)
         {
             var r = LastRun[i];
             sb.Append("    {\n");
             sb.Append($"      \"suite\": \"{Esc(r.Suite)}\",\n      \"test\": \"{Esc(r.Test)}\",\n");
+            sb.Append($"      \"iteration\": {r.Iteration},\n      \"iterations\": {r.Iterations},\n");
             sb.Append($"      \"status\": \"{r.Status}\",\n      \"seconds\": {r.Seconds.ToString("0.00", CultureInfo.InvariantCulture)},\n");
             sb.Append($"      \"started\": \"{(r.StartedAt == default ? "" : r.StartedAt.ToString("HH:mm:ss", CultureInfo.InvariantCulture))}\",\n");
             sb.Append($"      \"ended\": \"{(r.EndedAt == default ? "" : r.EndedAt.ToString("HH:mm:ss", CultureInfo.InvariantCulture))}\",\n");
@@ -1033,10 +1170,21 @@ internal static class TestRunner
         var total = RunStartedAt == default ? 0.0 : (DateTime.Now - RunStartedAt).TotalSeconds;
         sb.AppendLine($"Run started {RunStartedAt:HH:mm:ss}, {total:0.0}s so far. Game start to run start {RunStartRealtime:0.0}s, world ready after {RunWorldReadySeconds:0.0}s.");
         sb.AppendLine();
+        if (Repeat is { Repeating: true } rm)
+        {
+            sb.AppendLine($"**Repeat: {rm.Summary()}**");
+            sb.AppendLine();
+            sb.AppendLine("| Suite | Test | Passed | Failed | Skipped |");
+            sb.AppendLine("|---|---|---|---|---|");
+            foreach (var t in rm.Tallies)
+                sb.AppendLine($"| {t.Suite} | {t.Test}{(t.Flaky ? " (flaky)" : "")} | {t.Passed} | {t.Failed} | {t.Skipped} |");
+            sb.AppendLine();
+        }
+
         sb.AppendLine("| Suite | Test | Result | Started | Time | Frames | Memory | Reason |");
         sb.AppendLine("|---|---|---|---|---|---|---|---|");
         foreach (var r in LastRun)
-            sb.AppendLine($"| {r.Suite} | {r.Test} | {r.Status} | {(r.StartedAt == default ? "" : r.StartedAt.ToString("HH:mm:ss"))} | {r.Seconds:0.0}s | {r.Frames.Summary()} | {r.Mem.Summary()} | {r.Reason.Replace("|", "/")} |");
+            sb.AppendLine($"| {r.Suite} | {r.Test}{(r.Iterations > 1 ? $" (iteration {r.Iteration}/{r.Iterations})" : "")} | {r.Status} | {(r.StartedAt == default ? "" : r.StartedAt.ToString("HH:mm:ss"))} | {r.Seconds:0.0}s | {r.Frames.Summary()} | {r.Mem.Summary()} | {r.Reason.Replace("|", "/")} |");
 
         var mods = new List<ModLoadTimer.Entry>(ModLoadTimer.All);
         if (mods.Count > 0)

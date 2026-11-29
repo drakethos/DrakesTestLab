@@ -224,6 +224,8 @@ Every key, its default and what it does: [Configuration on the wiki](https://git
 - **Lab coat** (`[Experimental]`): `LabCoat` (the item, on by default), `GiveOnSpawn` (part of the standard kit, on by default)
 - **Dev:** toolbox and overlay hotkeys, UI scale
 - **Automation:** `StepDelay`, `RunOnLaunch`, and `CountObjects` (count Unity objects around each test to find leaks; off by default)
+- **Repeat** (`[Automation] RepeatCount`, `RepeatStopOnFailure`): run a test, a suite or everything N times in the same game (default 1 = once). Override per run with the **Repeat (times)** field on F9 > Tests, or `-testlab-repeat N` (and `-testlab-repeat-stop`) on the command line, or `--repeat N [--repeat-stop]` / `-Repeat N [-RepeatStop]` on the `run_testlab_suites` scripts. Reports say `iteration x/N` and add a pass / fail / flaky table over all iterations. Between iterations the lab drops overrides, virtual players and held keys and waits for the world, so relog tests repeat safely; the count is fixed up front, so nothing loops forever.
+- **Logging** (`[Logging] MaxLines`, `UiLines`): how many log lines the lab keeps (default 1500, up to 500000 for debug runs of many mods) and how many of them the Log tab draws (default 600). **Export log** on the Log tab writes every kept line to `config/DrakesTestLab/logs/`.
 - **Server connect mode** (`[Bootstrap] Target = Server`, `[Connect]`): `Address` (the server's public `IP:port`), `Password`, `Role` (`Player1` / `Player2`), `TimeoutSeconds`, `Character`, `QuitOnFailure`, `QuitDelaySeconds`
 
 ---
