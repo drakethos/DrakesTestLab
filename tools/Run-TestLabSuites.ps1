@@ -27,6 +27,8 @@ param(
     # combat testing (balance runs) instead of suites: scenario names from combat/scenarios, or 'all'. -Runs overrides every scenario's run count.
     [string]$Combat = '',
     [int]$Runs = 0,
+    [int]$Repeat = 0,
+    [switch]$RepeatStop,
     [string]$Profile = 'drakeTest',
     [string]$ProfilePath = '',
     [string]$SteamExe = 'C:\Program Files (x86)\Steam\steam.exe',
@@ -109,6 +111,11 @@ if ($Screenshots -ne '') {
 }
 if ($StepDelay -ge 0) {
     $launchArgs += @('-testlab-delay', [string]::Format([Globalization.CultureInfo]::InvariantCulture, '{0}', $StepDelay))
+}
+
+if ($Repeat -gt 0 -and $Combat -eq '') {
+    $launchArgs += @('-testlab-repeat', "$Repeat")
+    if ($RepeatStop) { $launchArgs += '-testlab-repeat-stop' }
 }
 
 # ---- settings some mods only read at game start ("launchConfig" in a suite.json): written into the mod's cfg before

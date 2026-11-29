@@ -252,6 +252,8 @@
     <Compile Include="Automation\InputInjector.cs" />
 
     <Compile Include="Automation\RunContext.cs" />
+    <Compile Include="Automation\TestStatus.cs" />
+    <Compile Include="Automation\RepeatTracker.cs" />
 
     <Compile Include="Automation\Steps.cs" />
 
@@ -334,6 +336,7 @@
     <Compile Include="Patches\QuietZonePatches.cs" />
     <Compile Include="Util\MemoryProfiler.cs" />
     <Compile Include="Util\LogCapture.cs" />
+    <Compile Include="Util\RingBuffer.cs" />
 
     <Compile Include="Util\PrefabIndex.cs" />
 

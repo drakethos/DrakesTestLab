@@ -30,6 +30,14 @@ internal static class ResultsReport
         sb.Append($"<span class=\"Passed\">{passed} passed</span>, <span class=\"Failed\">{failed} failed</span>, <span class=\"Skipped\">{skipped} skipped</span></div>");
         var total = TestRunner.RunStartedAt == default ? 0.0 : (DateTime.Now - TestRunner.RunStartedAt).TotalSeconds;
         sb.Append($"<div class=\"sum\">Started {TestRunner.RunStartedAt:HH:mm:ss} &middot; {total:0.0}s so far &middot; game start to run start {TestRunner.RunStartRealtime:0.0}s &middot; world ready after {TestRunner.RunWorldReadySeconds:0.0}s</div>");
+        if (TestRunner.Repeat is { Repeating: true } rep)
+        {
+            sb.Append($"<details open><summary><b>Repeat</b><span>{H(rep.Summary())}</span></summary><table><tr><th align=\"left\">Test</th><th>Passed</th><th>Failed</th><th>Skipped</th></tr>");
+            foreach (var t in rep.Tallies)
+                sb.Append($"<tr><td>{H(t.Suite)} / {H(t.Test)}{(t.Flaky ? " <b class=\"Failed\">flaky</b>" : "")}</td><td align=\"center\" class=\"Passed\">{t.Passed}</td><td align=\"center\" class=\"Failed\">{t.Failed}</td><td align=\"center\" class=\"Skipped\">{t.Skipped}</td></tr>");
+            sb.Append("</table></details>");
+        }
+
         sb.Append("<div class=\"filters\"><label><input type=\"checkbox\" id=\"onlyFailed\"> Only failed</label></div>");
 
         // where the time went
@@ -131,7 +139,7 @@ internal static class ResultsReport
         {
             var open = r.Status == TestStatus.Failed ? " open" : "";
             sb.Append($"<details class=\"t t-{r.Status}\"{open}><summary><b class=\"{r.Status}\">{H(r.Status.ToString().ToUpperInvariant())}</b>");
-            sb.Append($"<span>{H(r.Suite)} / <strong>{H(r.Test)}</strong></span><span class=\"muted\">{r.Seconds:0.0}s{(r.StartedAt == default ? "" : " &middot; " + r.StartedAt.ToString("HH:mm:ss"))}{(r.Frames.Frames > 0 ? " &middot; " + H(r.Frames.Summary()) : "")}{(r.Mem.Valid ? " &middot; " + H(r.Mem.Summary()) : "")}</span>");
+            sb.Append($"<span>{H(r.Suite)} / <strong>{H(r.Test)}</strong>{(r.Iterations > 1 ? $" <span class=\"muted\">iteration {r.Iteration}/{r.Iterations}</span>" : "")}</span><span class=\"muted\">{r.Seconds:0.0}s{(r.StartedAt == default ? "" : " &middot; " + r.StartedAt.ToString("HH:mm:ss"))}{(r.Frames.Frames > 0 ? " &middot; " + H(r.Frames.Summary()) : "")}{(r.Mem.Valid ? " &middot; " + H(r.Mem.Summary()) : "")}</span>");
             if (r.Reason.Length > 0)
                 sb.Append($"<span class=\"muted\">{H(r.Reason)}</span>");
             sb.Append("</summary>");

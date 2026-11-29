@@ -41,6 +41,10 @@ internal sealed class TestLabConfig
     public ConfigEntry<string> EphemeralCharacterName { get; private set; } = null!;
     public ConfigEntry<string> RunOnLaunch { get; private set; } = null!;
     public ConfigEntry<bool> QuitWhenDone { get; private set; } = null!;
+    public ConfigEntry<int> LogMaxLines { get; private set; } = null!;
+    public ConfigEntry<int> LogUiLines { get; private set; } = null!;
+    public ConfigEntry<int> RepeatCount { get; private set; } = null!;
+    public ConfigEntry<bool> RepeatStopOnFailure { get; private set; } = null!;
     public ConfigEntry<bool> HotMode { get; private set; } = null!;
     public ConfigEntry<bool> CombatSkipDeath { get; private set; } = null!;
     public ConfigEntry<float> CombatArenaRadius { get; private set; } = null!;
@@ -196,6 +200,19 @@ internal sealed class TestLabConfig
         c.CombatSkipDeath = config.Bind("Combat", "SkipDeathReload", true,
             "Combat Lab: when the player's side \"dies\" in a fight, record the death and carry on at once (the player is healed and put back) " +
             "instead of playing the real death: no death screen, tombstone or respawn wait. Turn off to test real deaths and respawns.");
+        c.LogMaxLines = config.Bind("Logging", "MaxLines", 1500,
+            new ConfigDescription("How many log lines the lab keeps (the Log tab, the noErrors / log checks and Export log read them). The newest lines win. " +
+                "1500 is the old fixed size; raise it (up to 500000) when a debug run of many mods writes tens of thousands of lines. About 0.5 KB of memory per line.",
+                new AcceptableValueRange<int>(100, 500000)));
+        c.LogUiLines = config.Bind("Logging", "UiLines", 600,
+            new ConfigDescription("How many of the newest kept lines the Log tab draws at most. Separate from MaxLines so a big buffer does not slow the window down; Export log still writes everything kept.",
+                new AcceptableValueRange<int>(50, 3000)));
+        c.RepeatCount = config.Bind("Automation", "RepeatCount", 1,
+            new ConfigDescription("Run every test run (a test, a suite, all) this many times in the same game, to hunt flaky tests and leaks. 1 = once, as before. " +
+                "The -testlab-repeat N command line, or the Repeat field on the Tests tab, overrides it for one run. Reports say 'iteration x/N' and add a pass/fail summary over all iterations.",
+                new AcceptableValueRange<int>(1, 1000)));
+        c.RepeatStopOnFailure = config.Bind("Automation", "RepeatStopOnFailure", false,
+            "With RepeatCount above 1: stop the whole repeat run at the first failed test instead of going on (the report keeps everything done so far).");
         c.HotMode = config.Bind("Automation", "HotMode", false,
             "Keep the game open after a RunOnLaunch run and take requests from config/DrakesTestLab/requests (run.txt = rerun 'failed' or a suite list, reset.txt = fresh world, quit.txt = close). " +
             "For test scripts that keep one game warm between runs. Off by default; the -testlab-hot command line also turns it on. Reads files only; needs no other plugin.");

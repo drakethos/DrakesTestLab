@@ -12,15 +12,6 @@ internal sealed class AssertResult
     public string Detail = "";
 }
 
-internal enum TestStatus
-{
-    NotRun,
-    Running,
-    Passed,
-    Failed,
-    Skipped
-}
-
 internal sealed class TestResult
 {
     public string Suite = "";
@@ -28,6 +19,10 @@ internal sealed class TestResult
     public TestStatus Status = TestStatus.NotRun;
     public string Reason = "";
     public float Seconds;
+
+    /// <summary>Repeat runs: which pass of the set this result is from (1-based) and how many passes were asked for. 1 of 1 for a normal run.</summary>
+    public int Iteration = 1;
+    public int Iterations = 1;
 
     /// <summary>Wall-clock start and end of the test, and the realtime clock at its start (step log lines are stamped relative to it).</summary>
     public DateTime StartedAt;

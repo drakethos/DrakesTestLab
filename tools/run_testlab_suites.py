@@ -120,6 +120,8 @@ def main(argv=None):
     p.add_argument("--app-id", type=int, default=892970)
     p.add_argument("--timeout-sec", type=int, default=900)
     p.add_argument("--step-delay", type=float, default=-1)
+    p.add_argument("--repeat", type=int, default=0, help="run the whole plan this many times in the same game (0 = [Automation] RepeatCount, default 1)")
+    p.add_argument("--repeat-stop", action="store_true", help="with --repeat: stop at the first failed test")
     p.add_argument("--screenshots", default="", choices=["", "Off", "Failures", "Always"])
     p.add_argument("--stay", action="store_true")
     p.add_argument("--attended", action="store_true")
@@ -191,6 +193,10 @@ def main(argv=None):
         launch += ["-testlab-screenshots", a.screenshots]
     if a.step_delay >= 0:
         launch += ["-testlab-delay", repr(a.step_delay)]
+    if a.repeat > 0 and not a.combat:
+        launch += ["-testlab-repeat", str(a.repeat)]
+        if a.repeat_stop:
+            launch.append("-testlab-repeat-stop")
 
     # settings some mods only read at game start ("launchConfig" in a suite.json): written before launch, restored after
     restore = {}

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using BepInEx.Logging;
+using DrakesTestLab.Bootstrap;
 using DrakesTestLab.Util;
 using UnityEngine;
 
@@ -36,7 +37,12 @@ internal sealed class LogTab : ToolboxTab
         _info = GUILayout.Toggle(_info, "Info", GUILayout.Width(60));
         if (GUILayout.Button("Clear"))
             capture.Clear();
+        if (GUILayout.Button("Export log", GUILayout.Width(90)))
+            _exported = Export(capture);
         GUILayout.EndHorizontal();
+        Ui.Hint($"Kept {capture.Entries.Count} of up to {capture.Entries.Capacity} lines ({capture.Entries.Dropped} older ones dropped); the window draws the newest {UiLines}. Change [Logging] MaxLines / UiLines in the config.");
+        if (_exported.Length > 0)
+            Ui.Hint(_exported);
 
         _search = Ui.Field("Search", _search, 60);
 
@@ -49,13 +55,10 @@ internal sealed class LogTab : ToolboxTab
         GUILayout.Space(6);
         var shown = 0;
         var entries = capture.Entries;
-        var start = Math.Max(0, entries.Count - 600);
-        for (var i = start; i < entries.Count; i++)
-        {
-            var e = entries[i];
-            if (!Matches(e))
-                continue;
+        var picked = Picked(entries, UiLines);
 
+        foreach (var e in picked)
+        {
             shown++;
             var color = (e.Level & (LogLevel.Error | LogLevel.Fatal)) != 0 ? "#ff7070"
                 : (e.Level & LogLevel.Warning) != 0 ? "#ffd070" : "#cccccc";
@@ -65,6 +68,50 @@ internal sealed class LogTab : ToolboxTab
         }
 
         GUILayout.Label(shown == 0 ? "No matching log lines." : "Click a line to copy it.");
+    }
+
+    private string _exported = "";
+
+    // IMGUI draws twice per frame (layout, repaint) and the buffer can hold 200k lines: filter once per change, not per event
+    private readonly List<LogEntry> _picked = new();
+    private (int Count, long Dropped, bool E, bool W, bool I, string Search, string Source, int Cap) _pickedKey = (-1, 0, false, false, false, "", "", 0);
+
+    /// <summary>
+    /// The lines to draw, oldest first. With no search or source filter only the newest <paramref name="cap"/> kept lines are looked at (as
+    /// before); with one, the whole buffer is searched so an old line can be found, and the newest <paramref name="cap"/> matches are drawn.
+    /// </summary>
+    private List<LogEntry> Picked(RingBuffer<LogEntry> entries, int cap)
+    {
+        var key = (entries.Count, entries.Dropped, _errors, _warnings, _info, _search, _source, cap);
+        if (key == _pickedKey)
+            return _picked;
+
+        _pickedKey = key;
+        _picked.Clear();
+        var deep = _search.Length > 0 || _source.Length > 0;
+        var floor = deep ? 0 : Math.Max(0, entries.Count - cap);
+        for (var i = entries.Count - 1; i >= floor && _picked.Count < cap; i--)
+        {
+            if (Matches(entries[i]))
+                _picked.Add(entries[i]);
+        }
+
+        _picked.Reverse();
+        return _picked;
+    }
+
+    private static int UiLines => Math.Max(1, TestLabConfig.Instance.LogUiLines.Value);
+
+    private static string Export(LogCapture capture)
+    {
+        try
+        {
+            return "Exported " + capture.Entries.Count + " lines to " + capture.Export();
+        }
+        catch (Exception ex)
+        {
+            return "Export failed: " + ex.Message;
+        }
     }
 
     private bool Matches(LogEntry e)

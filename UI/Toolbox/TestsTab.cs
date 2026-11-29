@@ -11,6 +11,7 @@ internal sealed class TestsTab : ToolboxTab
     private bool _loaded;
     private readonly HashSet<string> _expanded = new();
     private string _showDetails = "";
+    private string _repeatText = "";
 
     public override string Title => "Tests";
 
@@ -61,6 +62,19 @@ internal sealed class TestsTab : ToolboxTab
         var delay = Ui.Slider("Delay between steps", cfg.StepDelay.Value, 0f, 3f, "0.00s");
         if (!Mathf.Approximately(delay, cfg.StepDelay.Value))
             cfg.StepDelay.Value = delay;
+
+        // repeat: run the test / suite / everything this many times in this game (shown as "iteration x/N" in the report)
+        if (_repeatText.Length == 0)
+            _repeatText = (TestRunner.UiRepeat >= 1 ? TestRunner.UiRepeat : cfg.RepeatCount.Value).ToString();
+        _repeatText = Ui.Field("Repeat (times)", _repeatText, 110);
+        var parsed = RepeatTracker.Parse(_repeatText);
+        TestRunner.UiRepeat = parsed ?? -1;
+        if (parsed == null)
+            Ui.Hint($"Not a number from 1 to {RepeatTracker.MaxRepeat}: the config value ({cfg.RepeatCount.Value}) is used.");
+        else if (parsed > 1)
+            Ui.Hint(cfg.RepeatStopOnFailure.Value ? "Stops at the first failure ([Automation] RepeatStopOnFailure)." : "Runs on after a failure ([Automation] RepeatStopOnFailure = false).");
+        if (TestRunner.Running && TestRunner.Repeat is { Repeating: true } rp)
+            Ui.Hint($"Running {rp.CurrentLabel}.");
 
         GUILayout.BeginHorizontal();
         GUILayout.Label("Screenshots:", GUILayout.Width(90f));
