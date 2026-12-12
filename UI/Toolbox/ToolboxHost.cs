@@ -102,6 +102,7 @@ internal sealed class ToolboxHost : MonoBehaviour
         if (!IsOpen && !cfg.ShowOverlay.Value && !CraftHelper.ShouldShow() && !Automation.UiPicker.Active && !Automation.TestRunner.Running && !Combat.CombatRunner.Running && !Automation.Recorder.Recording)
             return;
 
+        Ui.UseGamePointer();
         EnsureSkin();
         var oldSkin = GUI.skin;
         var oldMatrix = GUI.matrix;

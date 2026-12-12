@@ -102,6 +102,7 @@ internal sealed class GearHost : MonoBehaviour
     {
         if (!Active || ToolboxHost.IsOpen || (Util.OrbitCamera.Active && !ClipboardMenu.IsOpen))
             return;
+        Ui.UseGamePointer();
         var cfg = TestLabConfig.Instance;
         _skin ??= Ui.MakeSkin(GUI.skin);
         var oldSkin = GUI.skin;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using DrakesTestLab.Bootstrap;
 using UnityEngine;
 
 namespace DrakesTestLab.UI.Toolbox;
@@ -10,6 +11,49 @@ namespace DrakesTestLab.UI.Toolbox;
 /// </summary>
 internal static class Ui
 {
+    // ZInput.pointerPosition: the game's own pointer (Input System), what its menus hit-test with. By name: not in the
+    // pre-1.0 stub references the release build compiles against.
+    private static readonly System.Reflection.MethodInfo? GamePointer =
+        HarmonyLib.AccessTools.PropertyGetter(HarmonyLib.AccessTools.TypeByName("ZInput"), "pointerPosition");
+    private static bool _mouseFixLogged;
+
+    /// <summary>
+    /// Call first in every TestLab OnGUI (before GUI.matrix is set). On Linux, when the game renders below the screen's
+    /// resolution and is stretched to fill it (borderless fullscreen at a non-native resolution), IMGUI gets the mouse in
+    /// window pixels while it draws in render pixels, so clicks land off, more toward the bottom right. The game's own
+    /// menus are right because they read the Input System pointer: use that one for IMGUI too. Where the two agree
+    /// (Windows, native resolution) nothing changes.
+    /// </summary>
+    public static void UseGamePointer()
+    {
+        var e = Event.current;
+        if (e == null || GamePointer == null)
+            return;
+        Vector3 p;
+        try { p = (Vector3)GamePointer.Invoke(null, null); }
+        catch { return; }
+        var gui = new Vector2(p.x, Screen.height - p.y);
+        if (gui.x < 0f || gui.y < 0f || gui.x > Screen.width || gui.y > Screen.height)
+            return; // pointer outside the game, or no mouse
+        LastGamePointer = gui;
+        if ((gui - e.mousePosition).sqrMagnitude < 1f || (TestLabConfig.Instance != null && !TestLabConfig.Instance.LabWindowsUseGamePointer.Value))
+        {
+            LastLabMouse = e.mousePosition;
+            return;
+        }
+        if (!_mouseFixLogged && e.isMouse)
+        {
+            _mouseFixLogged = true;
+            TestLabPlugin.Log?.LogInfo($"Lab windows: mouse taken from the game's pointer (IMGUI said {e.mousePosition.x:0},{e.mousePosition.y:0}, the game {gui.x:0},{gui.y:0}; " +
+                                       $"rendering {Screen.width}x{Screen.height} on a {Display.main.systemWidth}x{Display.main.systemHeight} display).");
+        }
+        e.mousePosition = gui;
+        LastLabMouse = gui;
+    }
+
+    /// <summary>Where the lab windows last saw the mouse, and the game's pointer then (GUI pixels): hook testlab.labMouse.</summary>
+    public static Vector2 LastLabMouse = new(-1f, -1f), LastGamePointer = new(-1f, -1f);
+
     // palette
     public static readonly Color Bg = Hex(0x15171c);
     public static readonly Color Side = Hex(0x101216);

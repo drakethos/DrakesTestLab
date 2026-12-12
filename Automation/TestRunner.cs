@@ -95,6 +95,18 @@ internal static class TestRunner
             return true;
         }, "DrakesTestLab");
         TestHooks.Register("testlab.keyProbe.read", _ => InputProbe.Read(), "DrakesTestLab");
+        // how far the lab windows' mouse is from the game's own pointer, in pixels (0 = clicks land where the game points;
+        // 9999 = the lab windows see the mouse outside the game window)
+        TestHooks.Register("testlab.labMouse", _ =>
+        {
+            var lab = UI.Toolbox.Ui.LastLabMouse;
+            var game = UI.Toolbox.Ui.LastGamePointer;
+            if (game.x < 0f)
+                return "no mouse seen yet";
+            if (lab.x < 0f || lab.y < 0f)
+                return "9999"; // the lab windows see the mouse outside the game window: nowhere near the game's pointer
+            return Mathf.RoundToInt(Vector2.Distance(lab, game)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }, "DrakesTestLab");
         TestHooks.Register("testlab.keyHeld", args => args.TryGetValue("key", out var k) && Enum.TryParse<KeyCode>(Convert.ToString(k), true, out var code) && Input.GetKey(code), "DrakesTestLab");
         // is the real camera tilted to `pitch` degrees (+ up) within `tolerance` (default 3)? Reads the camera itself, not the player's stored pitch.
         TestHooks.Register("testlab.cameraPitch", args =>

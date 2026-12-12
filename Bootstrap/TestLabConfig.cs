@@ -109,6 +109,7 @@ internal sealed class TestLabConfig
     public ConfigEntry<string> OverlayKey { get; private set; } = null!;
     public ConfigEntry<bool> ShowOverlay { get; private set; } = null!;
     public ConfigEntry<float> UiScale { get; private set; } = null!;
+    public ConfigEntry<bool> LabWindowsUseGamePointer { get; private set; } = null!;
     public ConfigEntry<float> UiOpacity { get; private set; } = null!;
     public ConfigEntry<string> TemplateWorldFile { get; private set; } = null!;
     public ConfigEntry<string> TemplateCharacterFile { get; private set; } = null!;
@@ -299,6 +300,8 @@ internal sealed class TestLabConfig
         c.OverlayKey = config.Bind("Dev", "OverlayKey", "F10", "Key to toggle the compact info overlay (Unity KeyCode name).");
         c.ShowOverlay = config.Bind("Dev", "ShowOverlay", false, "Show the compact info overlay (FPS, position, biome, time).");
         c.UiScale = config.Bind("Dev", "UiScale", 1f, new ConfigDescription("Toolbox UI scale.", new AcceptableValueRange<float>(0.6f, 2.5f)));
+        c.LabWindowsUseGamePointer = config.Bind("Dev", "LabWindowsUseGamePointer", true,
+            "The lab windows (F9, lab bar, clipboard) take the mouse from the game's own pointer, so clicks land right on Linux when the game renders below the screen's resolution in borderless fullscreen. Turn off only to compare.");
         c.UiOpacity = config.Bind("Dev", "UiOpacity", 1f, new ConfigDescription("How solid the lab window's panels are (lower = see the game through it). Text stays readable. Also a slider in the window header.", new AcceptableValueRange<float>(0.3f, 1f)));
         c.TemplateWorldFile = config.Bind("Save", "TemplateWorldFile", PresetDeployer.DefaultTemplateWorldFile,
             "Template world name in Assets/Presets/templates/: a Valheim 1.0 world folder (preferred) or a legacy .fwl/.db pair. Empty = TestLab.");

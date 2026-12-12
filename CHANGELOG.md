@@ -8,6 +8,13 @@
   `unity` (Unity's `Input.GetKey` / `GetKeyDown` only, what many mods read) or `game` (the game's `ZInput` only; game
   buttons are always the game's). New hooks `testlab.keyProbe.start` / `testlab.keyProbe.read` count, frame by frame,
   what each layer reported. Suite `DrakesTestLab-Input` (IN-01).
+- **Linux: clicks in the lab windows land where you point.** With the game in borderless fullscreen below the screen's
+  resolution (e.g. 1280x696 on a 1366x768 screen), the lab windows (F9, lab bar, craft helper, clipboard) got the mouse
+  in unscaled window pixels while drawing in render pixels, so clicks landed off, more toward the bottom right. The
+  game's own menus were fine: they read the Input System pointer. The lab windows now take the mouse from the game's
+  pointer too (`ZInput.pointerPosition`); where the two already agree (Windows, native resolution) nothing changes.
+  `[Dev] LabWindowsUseGamePointer` (default on) turns it off to compare; hook `testlab.labMouse` reports the distance.
+  Suite `DrakesTestLab-Input` (IN-02, with a fix-off control).
 
 ## 0.8.2
 

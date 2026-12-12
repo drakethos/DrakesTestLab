@@ -1,0 +1,73 @@
+{
+  "name": "IN-02 lab windows take the mouse from the game's pointer",
+  "description": "uiHover moves the game's own pointer; the lab windows (IMGUI) must see the same spot, or their clicks land off (Linux, borderless fullscreen below the screen's resolution). testlab.labMouse = pixels between the two.",
+  "timeout": 60,
+  "steps": [
+    {
+      "do": "uiHover",
+      "fx": 0.25,
+      "fy": 0.25,
+      "wait": 0.3
+    },
+    {
+      "do": "wait",
+      "seconds": 0.3
+    },
+    {
+      "do": "hook",
+      "name": "testlab.labMouse",
+      "expect": "0",
+      "label": "lower left: the lab windows see the game's pointer"
+    },
+    {
+      "do": "uiHover",
+      "fx": 0.8,
+      "fy": 0.85,
+      "wait": 0.3
+    },
+    {
+      "do": "wait",
+      "seconds": 0.3
+    },
+    {
+      "do": "hook",
+      "name": "testlab.labMouse",
+      "expect": "0",
+      "label": "upper right, where the old offset was largest"
+    },
+    {
+      "do": "setConfig",
+      "guid": "com.drakemods.testlab",
+      "section": "Dev",
+      "key": "LabWindowsUseGamePointer",
+      "value": "false"
+    },
+    {
+      "do": "uiHover",
+      "fx": 0.3,
+      "fy": 0.3,
+      "wait": 0.3
+    },
+    {
+      "do": "wait",
+      "seconds": 0.3
+    },
+    {
+      "do": "check",
+      "check": "hook",
+      "name": "testlab.labMouse",
+      "min": 1,
+      "label": "control: with the fix off, the lab windows do not follow the game pointer"
+    },
+    {
+      "do": "setConfig",
+      "guid": "com.drakemods.testlab",
+      "section": "Dev",
+      "key": "LabWindowsUseGamePointer",
+      "value": "true"
+    },
+    {
+      "do": "uiRelease"
+    }
+  ]
+}
