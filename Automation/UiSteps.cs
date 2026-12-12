@@ -65,7 +65,7 @@ internal static class Input_GetKey_Patch
 {
     private static void Postfix(KeyCode key, ref bool __result)
     {
-        if (!__result && (HeldKeys.IsHeld(key) || InputInjector.KeyHeld(key)))
+        if (!__result && (HeldKeys.IsHeld(key) || InputInjector.KeyHeld(key, InputLayer.Unity)))
             __result = true;
     }
 }
@@ -75,7 +75,7 @@ internal static class Input_GetKeyDown_Patch
 {
     private static void Postfix(KeyCode key, ref bool __result)
     {
-        if (!__result && (HeldKeys.IsDown(key) || InputInjector.KeyDown(key)))
+        if (!__result && (HeldKeys.IsDown(key) || InputInjector.KeyDown(key, InputLayer.Unity)))
             __result = true;
     }
 }

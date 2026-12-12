@@ -930,17 +930,35 @@ internal static class Steps
         ctx.Log($"  -> {ctx.LastResult}");
     }
 
+    /// <summary>
+    /// pressKey: "key" (a Unity KeyCode name) or "button" (a game button: Use, Jump...); "frames" held after the first;
+    /// "down": false = held-only (reads as held the whole time, the key-down flag is never set); "input": both (default),
+    /// unity (Unity's Input.GetKey / GetKeyDown only) or game (the game's ZInput only; buttons are always game).
+    /// </summary>
     private static IEnumerator PressKey(Dictionary<string, object?> step)
     {
+        var down = step.Bool("down", true);
+        var input = step.Str("input", "both").ToLowerInvariant();
+        var layers = input switch
+        {
+            "both" or "" => InputLayer.Both,
+            "unity" or "legacy" => InputLayer.Unity,
+            "game" or "zinput" => InputLayer.Game,
+            _ => throw new StepFailed($"pressKey: \"input\" is both, unity or game, not '{input}'")
+        };
         var button = step.Str("button");
         if (button.Length > 0)
-            InputInjector.PressButton(button, (int)step.Num("frames", 0));
+        {
+            if (layers == InputLayer.Unity)
+                throw new StepFailed("pressKey: game buttons only exist in the game's input (\"input\": \"game\" or leave it out)");
+            InputInjector.PressButton(button, (int)step.Num("frames", 0), down);
+        }
         else
         {
             var keyName = Need(step, "key");
             if (!Enum.TryParse<KeyCode>(keyName, true, out var key))
                 throw new StepFailed($"unknown key '{keyName}' (use Unity KeyCode names: E, Tab, Escape, Alpha1...)");
-            InputInjector.PressKey(key, (int)step.Num("frames", 0));
+            InputInjector.PressKey(key, (int)step.Num("frames", 0), down, layers);
         }
 
         while (InputInjector.Busy)

@@ -1,0 +1,26 @@
+{
+  "name": "IN-01 pressKey modes: a normal press, and held-only presses on each input layer",
+  "description": "testlab.keyProbe counts, frame by frame, what Unity's Input and the game's ZInput report for the key. frames: 2 = held 3 frames.",
+  "timeout": 60,
+  "steps": [
+    { "do": "hook", "name": "testlab.keyProbe.start", "args": { "key": "J" } },
+    { "do": "pressKey", "key": "J", "frames": 2 },
+    { "do": "hook", "name": "testlab.keyProbe.read", "expect": "unityHeld=3 unityDown=1 gameHeld=3 gameDown=1", "label": "a normal press: down once, held 3 frames, in both inputs" },
+
+    { "do": "hook", "name": "testlab.keyProbe.start", "args": { "key": "J" } },
+    { "do": "pressKey", "key": "J", "frames": 2, "down": false, "input": "unity" },
+    { "do": "hook", "name": "testlab.keyProbe.read", "expect": "unityHeld=3 unityDown=0 gameHeld=0 gameDown=0", "label": "held-only in Unity's Input: held, never down, the game's input untouched" },
+
+    { "do": "hook", "name": "testlab.keyProbe.start", "args": { "key": "J" } },
+    { "do": "pressKey", "key": "J", "frames": 2, "down": false, "input": "game" },
+    { "do": "hook", "name": "testlab.keyProbe.read", "expect": "unityHeld=0 unityDown=0 gameHeld=3 gameDown=0", "label": "held-only in the game's ZInput: held, never down, Unity's Input untouched" },
+
+    { "do": "hook", "name": "testlab.keyProbe.start", "args": { "key": "J" } },
+    { "do": "pressKey", "key": "J", "frames": 2, "down": false },
+    { "do": "hook", "name": "testlab.keyProbe.read", "expect": "unityHeld=3 unityDown=0 gameHeld=3 gameDown=0", "label": "held-only in both inputs" },
+
+    { "do": "hook", "name": "testlab.keyProbe.start", "args": { "button": "Jump" } },
+    { "do": "pressKey", "button": "Jump", "frames": 2, "down": false },
+    { "do": "hook", "name": "testlab.keyProbe.read", "expect": "unityHeld=0 unityDown=0 gameHeld=3 gameDown=0", "label": "a game button, held-only" }
+  ]
+}

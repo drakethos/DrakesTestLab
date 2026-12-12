@@ -84,6 +84,17 @@ internal static class TestRunner
         // DrakesTestLab's own hooks, as an example and for the self-test suite
         TestHooks.Register("testlab.echo", args => args.TryGetValue("value", out var v) ? v : null, "DrakesTestLab");
         // is this key held as the game sees it (Input.GetKey, which holdKey / pressKey drive)? key: a Unity KeyCode name
+        // watch a key ({"key"}) or game button ({"button"}) through both input layers until read: what pressKey reached
+        TestHooks.Register("testlab.keyProbe.start", args =>
+        {
+            var button = args.TryGetValue("button", out var b) ? Convert.ToString(b) ?? "" : "";
+            var key = KeyCode.None;
+            if (button.Length == 0 && !(args.TryGetValue("key", out var k) && Enum.TryParse(Convert.ToString(k), true, out key)))
+                throw new InvalidOperationException("testlab.keyProbe.start needs \"key\" (a Unity KeyCode name) or \"button\"");
+            InputProbe.Start(key, button);
+            return true;
+        }, "DrakesTestLab");
+        TestHooks.Register("testlab.keyProbe.read", _ => InputProbe.Read(), "DrakesTestLab");
         TestHooks.Register("testlab.keyHeld", args => args.TryGetValue("key", out var k) && Enum.TryParse<KeyCode>(Convert.ToString(k), true, out var code) && Input.GetKey(code), "DrakesTestLab");
         // is the real camera tilted to `pitch` degrees (+ up) within `tolerance` (default 3)? Reads the camera itself, not the player's stored pitch.
         TestHooks.Register("testlab.cameraPitch", args =>

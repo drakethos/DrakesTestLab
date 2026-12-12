@@ -1,5 +1,14 @@
 # DrakesTestLab
 
+## Unreleased
+
+- **`pressKey` held-only presses, per input layer.** `"down": false` makes the key (or game button) read as held for the
+  whole press without the key-down flag on any frame: a key already down when a check starts. Code that only acts on
+  key-down, or assumes held means down, is caught by it. `"input"` picks the layer: `both` (default, as before),
+  `unity` (Unity's `Input.GetKey` / `GetKeyDown` only, what many mods read) or `game` (the game's `ZInput` only; game
+  buttons are always the game's). New hooks `testlab.keyProbe.start` / `testlab.keyProbe.read` count, frame by frame,
+  what each layer reported. Suite `DrakesTestLab-Input` (IN-01).
+
 ## 0.8.2
 
 - **Adjustable log line limit.** The lab kept only the last 1,500 log lines, which a debug run of many mods overflows in seconds (50k to 100k lines). `[Logging] MaxLines` sets it (default 1500, so nothing changes; up to 500000) and can be changed while the game runs. The lines now live in a ring buffer, so a full buffer costs nothing per new line (the old list shifted every entry on each overflow). `[Logging] UiLines` (default 600) caps how many the Log tab draws, so a big buffer does not slow the window; with a search or source filter on, the whole buffer is searched. New **Export log** button on the Log tab writes every kept line (not just what is drawn) to `config/DrakesTestLab/logs/log-<time>.txt`.
