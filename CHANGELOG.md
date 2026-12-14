@@ -1,6 +1,6 @@
 # DrakesTestLab
 
-## Unreleased
+## 0.8.3
 
 - **`pressKey` held-only presses, per input layer.** `"down": false` makes the key (or game button) read as held for the
   whole press without the key-down flag on any frame: a key already down when a check starts. Code that only acts on
