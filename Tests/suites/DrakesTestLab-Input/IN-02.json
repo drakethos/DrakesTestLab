@@ -67,6 +67,90 @@
       "value": "true"
     },
     {
+      "do": "invoke",
+      "method": "DrakesTestLab.UI.Toolbox.ToolboxHost.ShowTab",
+      "args": [
+        "Spawn"
+      ]
+    },
+    {
+      "do": "uiHover",
+      "fx": 0.3,
+      "fy": 0.6,
+      "wait": 0.3
+    },
+    {
+      "do": "wait",
+      "seconds": 0.3
+    },
+    {
+      "do": "hook",
+      "name": "testlab.labMouse",
+      "args": {
+        "window": true
+      },
+      "expect": "0",
+      "label": "inside the F9 window (where clicks are handled): the game's pointer"
+    },
+    {
+      "do": "uiHover",
+      "fx": 0.55,
+      "fy": 0.2,
+      "wait": 0.3
+    },
+    {
+      "do": "wait",
+      "seconds": 0.3
+    },
+    {
+      "do": "hook",
+      "name": "testlab.labMouse",
+      "args": {
+        "window": true
+      },
+      "expect": "0",
+      "label": "lower in the F9 window"
+    },
+    {
+      "do": "setConfig",
+      "guid": "com.drakemods.testlab",
+      "section": "Dev",
+      "key": "LabWindowsUseGamePointer",
+      "value": "false"
+    },
+    {
+      "do": "uiHover",
+      "fx": 0.3,
+      "fy": 0.5,
+      "wait": 0.3
+    },
+    {
+      "do": "wait",
+      "seconds": 0.3
+    },
+    {
+      "do": "check",
+      "check": "hook",
+      "name": "testlab.labMouse",
+      "args": {
+        "window": true
+      },
+      "min": 1,
+      "label": "control in the window: with the fix off, the window does not follow the game pointer"
+    },
+    {
+      "do": "setConfig",
+      "guid": "com.drakemods.testlab",
+      "section": "Dev",
+      "key": "LabWindowsUseGamePointer",
+      "value": "true"
+    },
+    {
+      "do": "invoke",
+      "method": "DrakesTestLab.UI.Toolbox.ToolboxHost.Toggle",
+      "args": []
+    },
+    {
       "do": "uiRelease"
     }
   ]

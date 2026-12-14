@@ -97,10 +97,14 @@ internal static class TestRunner
         TestHooks.Register("testlab.keyProbe.read", _ => InputProbe.Read(), "DrakesTestLab");
         // how far the lab windows' mouse is from the game's own pointer, in pixels (0 = clicks land where the game points;
         // 9999 = the lab windows see the mouse outside the game window)
-        TestHooks.Register("testlab.labMouse", _ =>
+        // {"window": true}: measured inside a lab window (open the F9 window first), where clicks are handled
+        TestHooks.Register("testlab.labMouse", args =>
         {
-            var lab = UI.Toolbox.Ui.LastLabMouse;
-            var game = UI.Toolbox.Ui.LastGamePointer;
+            var inWindow = args.TryGetValue("window", out var w) && w is true;
+            if (inWindow && (UI.Toolbox.Ui.LastWindowSeen < 0f || Time.realtimeSinceStartup - UI.Toolbox.Ui.LastWindowSeen > 2f))
+                return "no lab window open";
+            var lab = inWindow ? UI.Toolbox.Ui.LastWindowMouse : UI.Toolbox.Ui.LastLabMouse;
+            var game = inWindow ? UI.Toolbox.Ui.LastWindowGamePointer : UI.Toolbox.Ui.LastGamePointer;
             if (game.x < 0f)
                 return "no mouse seen yet";
             if (lab.x < 0f || lab.y < 0f)

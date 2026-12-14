@@ -37,7 +37,7 @@ internal static class CraftHelper
             _placed = true;
         }
 
-        _rect = GUILayout.Window(WindowId, _rect, _ => DrawContents(), "Test helper", GUILayout.Width(250));
+        _rect = GUILayout.Window(WindowId, _rect, Ui.InWindow(_ => DrawContents()), "Test helper", GUILayout.Width(250));
     }
 
     private static void DrawContents()

@@ -12,9 +12,12 @@
   resolution (e.g. 1280x696 on a 1366x768 screen), the lab windows (F9, lab bar, craft helper, clipboard) got the mouse
   in unscaled window pixels while drawing in render pixels, so clicks landed off, more toward the bottom right. The
   game's own menus were fine: they read the Input System pointer. The lab windows now take the mouse from the game's
-  pointer too (`ZInput.pointerPosition`); where the two already agree (Windows, native resolution) nothing changes.
-  `[Dev] LabWindowsUseGamePointer` (default on) turns it off to compare; hook `testlab.labMouse` reports the distance.
-  Suite `DrakesTestLab-Input` (IN-02, with a fix-off control).
+  pointer too (`ZInput.pointerPosition`), both in the main GUI pass and inside every lab window: IMGUI handles a
+  window's clicks in a second pass that starts from its own mouse position, so hover was right while a click landed on
+  the button below. Where the two already agree (Windows, native resolution) nothing changes.
+  `[Dev] LabWindowsUseGamePointer` (default on) turns it off to compare; hook `testlab.labMouse` (`{"window": true}`
+  inside a lab window) reports the distance. Suite `DrakesTestLab-Input` (IN-02: 0 px with the fix, 555 px in the F9
+  window without it).
 
 ## 0.8.2
 

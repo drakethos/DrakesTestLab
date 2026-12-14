@@ -146,7 +146,7 @@ internal static class LabBar
         if (ToolboxHost.IsOpen)
         {
             // Unity draws windows above plain GUI: with the lab window open the bar is a small window of its own, kept in front
-            GUI.Window(BarWindowId, rect, _ => Content(title, detail), GUIContent.none, Ui.CardStyle);
+            GUI.Window(BarWindowId, rect, Ui.InWindow(_ => Content(title, detail)), GUIContent.none, Ui.CardStyle);
             GUI.BringWindowToFront(BarWindowId);
         }
         else

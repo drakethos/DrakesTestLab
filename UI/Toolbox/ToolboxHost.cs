@@ -147,7 +147,7 @@ internal sealed class ToolboxHost : MonoBehaviour
             // the panels fade with the opacity setting; text is drawn with GUI.contentColor, so it stays solid
             var oldBg = GUI.backgroundColor;
             GUI.backgroundColor = new Color(1f, 1f, 1f, Mathf.Clamp(cfg.UiOpacity.Value, 0.3f, 1f));
-            _window = GUI.Window(WindowId, _window, DrawWindow, GUIContent.none);
+            _window = GUI.Window(WindowId, _window, Ui.InWindow(DrawWindow), GUIContent.none);
             GUI.backgroundColor = oldBg;
         }
 

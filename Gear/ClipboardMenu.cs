@@ -75,7 +75,7 @@ internal static class ClipboardMenu
         }
         var oldBg = GUI.backgroundColor;
         GUI.backgroundColor = new Color(1f, 1f, 1f, Mathf.Clamp(TestLabConfig.Instance.UiOpacity.Value, 0.3f, 1f));
-        _window = GUI.Window(WindowId, _window, DrawWindow, GUIContent.none);
+        _window = GUI.Window(WindowId, _window, Ui.InWindow(DrawWindow), GUIContent.none);
         GUI.backgroundColor = oldBg;
     }
 

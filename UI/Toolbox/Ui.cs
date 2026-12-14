@@ -27,16 +27,10 @@ internal static class Ui
     public static void UseGamePointer()
     {
         var e = Event.current;
-        if (e == null || GamePointer == null)
+        if (e == null || !TryGamePointer(out var gui))
             return;
-        Vector3 p;
-        try { p = (Vector3)GamePointer.Invoke(null, null); }
-        catch { return; }
-        var gui = new Vector2(p.x, Screen.height - p.y);
-        if (gui.x < 0f || gui.y < 0f || gui.x > Screen.width || gui.y > Screen.height)
-            return; // pointer outside the game, or no mouse
         LastGamePointer = gui;
-        if ((gui - e.mousePosition).sqrMagnitude < 1f || (TestLabConfig.Instance != null && !TestLabConfig.Instance.LabWindowsUseGamePointer.Value))
+        if ((gui - e.mousePosition).sqrMagnitude < 1f || !PointerFixOn)
         {
             LastLabMouse = e.mousePosition;
             return;
@@ -53,6 +47,61 @@ internal static class Ui
 
     /// <summary>Where the lab windows last saw the mouse, and the game's pointer then (GUI pixels): hook testlab.labMouse.</summary>
     public static Vector2 LastLabMouse = new(-1f, -1f), LastGamePointer = new(-1f, -1f);
+
+    /// <summary>The same, inside a lab window (screen GUI pixels), and when it was last seen there.</summary>
+    public static Vector2 LastWindowMouse = new(-1f, -1f), LastWindowGamePointer = new(-1f, -1f);
+    public static float LastWindowSeen = -1f;
+    private static bool _windowFixLogged;
+
+    /// <summary>The game's pointer in screen GUI pixels (top left = 0,0), when it is inside the game window.</summary>
+    private static bool TryGamePointer(out Vector2 gui)
+    {
+        gui = default;
+        if (GamePointer == null)
+            return false;
+        Vector3 p;
+        try { p = (Vector3)GamePointer.Invoke(null, null); }
+        catch { return false; }
+        gui = new Vector2(p.x, Screen.height - p.y);
+        return gui.x >= 0f && gui.y >= 0f && gui.x <= Screen.width && gui.y <= Screen.height;
+    }
+
+    private static bool PointerFixOn => TestLabConfig.Instance == null || TestLabConfig.Instance.LabWindowsUseGamePointer.Value;
+
+    /// <summary>
+    /// A window's contents with the mouse taken from the game's pointer. IMGUI runs a window's code twice per frame: for
+    /// drawing and hover inside the main pass (where UseGamePointer already applies), and for clicks and keys in a later
+    /// pass that starts again from the original mouse position. Without this, hover was right and clicks landed on
+    /// another control (Linux, the game stretched over the screen). Wrap every lab window function in it.
+    /// </summary>
+    public static GUI.WindowFunction InWindow(GUI.WindowFunction draw) => id =>
+    {
+        UseGamePointerInWindow();
+        draw(id);
+    };
+
+    private static void UseGamePointerInWindow()
+    {
+        var e = Event.current;
+        if (e == null || !TryGamePointer(out var gui))
+            return;
+        var before = GUIUtility.GUIToScreenPoint(e.mousePosition);
+        LastWindowGamePointer = gui;
+        LastWindowSeen = Time.realtimeSinceStartup;
+        if ((gui - before).sqrMagnitude < 1f || !PointerFixOn)
+        {
+            LastWindowMouse = before;
+            return;
+        }
+        if (!_windowFixLogged && e.type == EventType.MouseDown)
+        {
+            _windowFixLogged = true;
+            TestLabPlugin.Log?.LogInfo($"Lab windows: a click inside a window corrected from {before.x:0},{before.y:0} to the game's pointer {gui.x:0},{gui.y:0} " +
+                                       $"(rendering {Screen.width}x{Screen.height} on a {Display.main.systemWidth}x{Display.main.systemHeight} display).");
+        }
+        e.mousePosition = GUIUtility.ScreenToGUIPoint(gui);
+        LastWindowMouse = GUIUtility.GUIToScreenPoint(e.mousePosition);
+    }
 
     // palette
     public static readonly Color Bg = Hex(0x15171c);
