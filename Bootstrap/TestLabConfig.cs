@@ -323,7 +323,7 @@ internal sealed class TestLabConfig
 
         c.AutoEnableDevCommands = config.Bind("TestControls", "AutoEnableDevCommands", true, "Run devcommands on local host.");
         c.AutoEnableDebugMode = config.Bind("TestControls", "AutoEnableDebugMode", true, "Run debugmode on local host.");
-        c.CreaturesHostile = config.Bind("TestControls", "CreaturesHostile", false, "When false, suppress monster aggro.");
+        c.CreaturesHostile = config.Bind("TestControls", "CreaturesHostile", false, "When false, suppress monster aggro (creatures flagged DrakeMods_AlwaysHostile, like Combat Trainer arena foes, still fight).");
         c.ApplyControlsOnWorldReady = config.Bind("TestControls", "ApplyOnWorldReady", true, "Apply controls after local player exists.");
 
         c.StartTimeOfDay = config.Bind("Spawn", "StartTimeOfDay", 0.5f,
