@@ -13,6 +13,42 @@ Part of the **DrakeMods** collection. **Full documentation: [the wiki](https://g
 
 ---
 
+## Photo mode: pictures for your README
+
+**F9 > Photo > Start photo mode** takes you to a wooden stage high in the empty sky, away from terrain, trees, creatures and
+bases. The weather is clear, the time of day stands still and the HUD is gone. It is separate from the tests: it stays on
+until you leave it.
+
+| Key | |
+|---|---|
+| **F8** | hide everything on screen, and bring it back (**Esc** also brings it back) |
+| **F7** | save a picture without any UI to `BepInEx/config/DrakesTestLab/photos/` |
+| **Left / Right** | next backdrop |
+| **Up / Down** | morning, late morning, midday, evening, night |
+
+- **Ten backdrops:** open sky, timber hall, log cabin, stave church, darkwood, stone keep, black marble, grausten, pine wood
+  and red cloth, all built from the game's own pieces.
+- **People and gear:** under *In the picture*, bring up any creature or NPC that was near you; it stands still in front of
+  the backdrop. You can also spawn creatures or build armour stands on the stage. *Turn me to the camera* poses your own
+  character, and *Free camera* lets you frame the shot.
+- **Leaving puts everything back:** your position, the time, the weather, the UI and everyone you brought up. The stage is
+  never saved in the world, and what you spawned on it is removed.
+
+**From a script:** the console command `testlab.photo <command>`, or in a test
+`{ "do": "hook", "name": "photo", "args": { "command": "<command>" } }` (the step fails if the command does).
+
+| Command | |
+|---|---|
+| `on`, `off`, `state` | enter, leave, what is set now |
+| `backdrop pine wood`, `light evening` | by name (backdrops also 1 to 10, light also 0 to 1) |
+| `bring Skeleton`, `spawn Goblin`, `clear` | bring up a loaded creature or NPC, make any prefab, send all back |
+| `me away`, `me mark`, `me face`, `me -2 2.5` | your character: out of the shot, on the mark, facing the camera, or at x z |
+| `camera 15 4 1.2 5`, `camera off` | yaw from the newest subject's front, distance, height looked at, pitch |
+| `ui hide`, `ui show`, `ui only InventoryGui` | `only` keeps one open window: a game UI object, or part of a mod window's name |
+| `shot my-picture 2` | a PNG in the photos folder or at a full path; 2 = twice the window's size. Wait about half a second before the next command |
+
+---
+
 ## New in 0.8: Combat Lab, a balance simulator
 
 Is your sword too strong for its tier? How many players does a 1-star Troll need? Does your armour mod make the
@@ -141,6 +177,7 @@ Details and the design: [docs/MULTIPLAYER.md](https://github.com/drakethos/Drake
 | Tab | What is in it |
 |---|---|
 | **World** | time-of-day slider and freeze, weather, random events, world keys, map, game speed |
+| **Photo** | photo mode: a stage in the sky with backdrops, fixed light, no UI (above) |
 | **Player** | god / ghost / fly / no build cost, infinite stamina, kits, skills, teleport |
 | **Rules** | station level, cost multiplier, carry weight, vitals, speed and jump, discovery, arena, no-build zones, fall damage, fire fuel, bosses |
 | **Cases** | JSON test cases (below), and **save the current setup as a case** |

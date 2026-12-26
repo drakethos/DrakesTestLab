@@ -120,6 +120,8 @@ internal sealed class TestLabConfig
     public ConfigEntry<int> HotReloadDebounceMs { get; private set; } = null!;
     public ConfigEntry<string> MenuKey { get; private set; } = null!;
     public ConfigEntry<bool> PanelWritesConfig { get; private set; } = null!;
+    public ConfigEntry<string> PhotoHideKey { get; private set; } = null!;
+    public ConfigEntry<string> PhotoShotKey { get; private set; } = null!;
 
     public ConfigEntry<bool> HijackLogout { get; private set; } = null!;
     public ConfigEntry<bool> LogoutMeansReset { get; private set; } = null!;
@@ -316,6 +318,8 @@ internal sealed class TestLabConfig
         c.HotReloadDebounceMs = config.Bind("Dev", "HotReloadDebounceMs", 500, "Debounce ms for cfg file watcher.");
         c.MenuKey = config.Bind("Dev", "MenuKey", "F9", "Key to open test control panel (Unity KeyCode name).");
         c.PanelWritesConfig = config.Bind("Dev", "PanelWritesConfig", true, "Panel toggles write back to cfg file.");
+        c.PhotoHideKey = config.Bind("Photo", "HideUiKey", "F8", "Photo mode: hide the UI, and bring it back (Esc also brings it back).");
+        c.PhotoShotKey = config.Bind("Photo", "TakePhotoKey", "F7", "Photo mode: save a picture without any UI to config/DrakesTestLab/photos.");
 
         c.HijackLogout = config.Bind("Menu", "HijackLogout", true, "Intercept logout-to-main-menu.");
         c.LogoutMeansReset = config.Bind("Menu", "LogoutMeansReset", true, "Vanilla logout triggers hard reset instead of FejdStartup.");

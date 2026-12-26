@@ -1,0 +1,137 @@
+{
+  "name": "PH-02 keys, Esc, and logging out from the stage",
+  "timeout": 240,
+  "steps": [
+    {
+      "do": "give",
+      "prefab": "ArmorIronChest",
+      "equip": true
+    },
+    {
+      "do": "spawn",
+      "prefab": "Skeleton",
+      "dx": 3,
+      "dz": 3
+    },
+    {
+      "do": "wait",
+      "seconds": 1
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "on"
+      }
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "bring skeleton"
+      }
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "backdrop open sky"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.5
+    },
+    {
+      "do": "pressKey",
+      "key": "F8"
+    },
+    {
+      "do": "wait",
+      "seconds": 0.3
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "state"
+      },
+      "contains": "UI hidden",
+      "label": "F8 hides the UI"
+    },
+    {
+      "do": "pressKey",
+      "key": "RightArrow"
+    },
+    {
+      "do": "wait",
+      "seconds": 0.3
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "state"
+      },
+      "contains": "Timber hall",
+      "label": "Right changes the backdrop"
+    },
+    {
+      "do": "pressKey",
+      "key": "Escape"
+    },
+    {
+      "do": "wait",
+      "seconds": 0.5
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "state"
+      },
+      "contains": "UI shown",
+      "label": "Esc brings the UI back"
+    },
+    {
+      "do": "check",
+      "check": "uiVisible",
+      "name": "menu",
+      "expect": false,
+      "label": "that Esc does not open the game menu"
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "backdrop open sky"
+      }
+    },
+    {
+      "do": "hook",
+      "name": "photo.leaveOnStage",
+      "label": "something built on the stage, then a logout from it"
+    },
+    {
+      "do": "relog"
+    },
+    {
+      "do": "wait",
+      "seconds": 1
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "state"
+      },
+      "expect": "off"
+    },
+    {
+      "do": "hook",
+      "name": "photo.aboveGround",
+      "expect": "none",
+      "label": "nothing of the stage was saved, and you are back on the ground"
+    }
+  ]
+}

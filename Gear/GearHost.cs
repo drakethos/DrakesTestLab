@@ -100,7 +100,7 @@ internal sealed class GearHost : MonoBehaviour
 
     private void OnGUI()
     {
-        if (!Active || ToolboxHost.IsOpen || (Util.OrbitCamera.Active && !ClipboardMenu.IsOpen))
+        if (!Active || ToolboxHost.IsOpen || Photo.PhotoMode.UiHidden || (Util.OrbitCamera.Active && !ClipboardMenu.IsOpen))
             return;
         Ui.UseGamePointer();
         var cfg = TestLabConfig.Instance;

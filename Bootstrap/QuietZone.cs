@@ -97,7 +97,7 @@ internal static class QuietZone
     /// <summary>The game's random-event timer wants to start an event: say no when the zone is on.</summary>
     internal static bool AllowAutoEvent()
     {
-        if (!Active)
+        if (!Active && !Photo.PhotoMode.On)
             return true;
         BlockedEvents++;
         return false;

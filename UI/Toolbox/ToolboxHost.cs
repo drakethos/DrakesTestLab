@@ -36,6 +36,7 @@ internal sealed class ToolboxHost : MonoBehaviour
         var spawn = new SpawnTab();
         _tabs.Add(new WorldTab());
         _tabs.Add(new PlayerTab());
+        _tabs.Add(new PhotoTab());
         _tabs.Add(new LabTab());
         _tabs.Add(new CasesTab());
         _tabs.Add(new CombatTab());
@@ -48,6 +49,7 @@ internal sealed class ToolboxHost : MonoBehaviour
         _tabs.Add(new LogTab());
         _tabs.Add(new SessionTab());
         LogCapture.Start();
+        Photo.PhotoMode.RegisterHooks();
 
         Chips.Add(() => Automation.Recorder.Recording ? ($"REC  {Automation.Recorder.Steps.Count} steps", Ui.Danger) : null);
         Chips.Add(() => Automation.TestRunner.Running ? ("Testing", Ui.Accent) : null);
@@ -98,8 +100,10 @@ internal sealed class ToolboxHost : MonoBehaviour
 
     private void OnGUI()
     {
+        if (Photo.PhotoMode.UiHidden)
+            return;
         var cfg = TestLabConfig.Instance;
-        if (!IsOpen && !cfg.ShowOverlay.Value && !CraftHelper.ShouldShow() && !Automation.UiPicker.Active && !Automation.TestRunner.Running && !Combat.CombatRunner.Running && !Automation.Recorder.Recording)
+        if (!IsOpen && !Photo.PhotoMode.On && !cfg.ShowOverlay.Value && !CraftHelper.ShouldShow() && !Automation.UiPicker.Active && !Automation.TestRunner.Running && !Combat.CombatRunner.Running && !Automation.Recorder.Recording)
             return;
 
         Ui.UseGamePointer();
@@ -136,6 +140,7 @@ internal sealed class ToolboxHost : MonoBehaviour
         Automation.UiPicker.DrawOverlay();
 
         LabBar.Draw(s);
+        Photo.PhotoMode.DrawBar(s);
 
         if (cfg.ShowOverlay.Value)
             GUI.Label(new Rect(10f, 4f, 1400f, 24f), "<color=#f0b45a>" + InspectTab.StatusLine() + "</color>");

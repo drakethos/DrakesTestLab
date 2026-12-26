@@ -1,0 +1,5 @@
+{
+  "name": "DrakesTestLab-Photo",
+  "description": "Photo mode: every backdrop is photographed without UI, and leaving puts everything back. Vanilla only.",
+  "resetBetweenTests": true
+}

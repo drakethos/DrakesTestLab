@@ -14,14 +14,20 @@ internal static class OrbitCamera
 
     /// <summary>True while the orbit camera drives the view (overlays that would cover the subject hide themselves).</summary>
     public static bool Active => _on;
+    private static Transform? _target; // null = the local player
     private static float _yaw, _focus = 1.0f, _dist = 2.4f, _pitch = 6f;
 
     public static bool View(float yaw, float focus, float dist, float pitch)
     {
         var player = Player.m_localPlayer;
-        if (player == null)
-            return false;
-        _yaw = player.transform.eulerAngles.y + 180f + yaw;
+        return player != null && ViewOf(player.transform, yaw, focus, dist, pitch);
+    }
+
+    /// <summary>The same around anything else (photo mode's subjects); when that is gone the camera goes back to the player.</summary>
+    internal static bool ViewOf(Transform target, float yaw, float focus, float dist, float pitch)
+    {
+        _target = target;
+        _yaw = target.eulerAngles.y + 180f + yaw;
         _focus = focus;
         _dist = dist;
         _pitch = pitch;
@@ -53,6 +59,7 @@ internal static class OrbitCamera
     public static bool Off()
     {
         _on = false;
+        _target = null;
         return true;
     }
 
@@ -61,7 +68,7 @@ internal static class OrbitCamera
         var player = Player.m_localPlayer;
         if (!_on || player == null)
             return;
-        var target = player.transform.position + Vector3.up * _focus;
+        var target = (_target != null ? _target : player.transform).position + Vector3.up * _focus;
         var rotation = Quaternion.Euler(_pitch, _yaw, 0f);
         camera.position = target - rotation * Vector3.forward * _dist;
         camera.rotation = rotation;

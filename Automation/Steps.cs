@@ -207,6 +207,8 @@ internal static class Steps
         // A fresh character id (0:0) makes Valheim respawn at the world start, which on this seed is the ocean.
         // The saved pieces are still at the logout spot; go back there before looking for them, or the zone never loads.
         var home = Player.m_localPlayer != null ? Player.m_localPlayer.transform.position : Vector3.zero;
+        if (Photo.PhotoMode.On)
+            home = Photo.PhotoMode.Home; // logging out leaves the stage first
         var homeRot = Player.m_localPlayer != null ? Player.m_localPlayer.transform.rotation : Quaternion.identity;
 
         var timeout = step.Num("timeout", 180f);

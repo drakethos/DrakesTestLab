@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using DrakesTestLab.Bootstrap;
 using DrakesTestLab.UI;
 using DrakesTestLab.Util;
@@ -34,6 +35,7 @@ internal static class TestLabConsole
         ["testlab.hostile"] = new Entry { Help = "Toggle creature hostility.", Run = _ => TestControlsApplier.ToggleHostile() },
         ["testlab.gear"] = new Entry { Help = "Lab gear: 'testlab.gear' gives the clipboard and the glasses, 'testlab.gear equip' also equips them, 'testlab.gear reload' re-reads their art and fit from config/DrakesTestLab/dev/Gear, 'testlab.gear describe' logs how they were built.", Run = GearCommand },
         ["testlab.clipboard"] = new Entry { Help = "Open or close the lab clipboard window.", Run = _ => DrakesTestLab.Gear.ClipboardMenu.Toggle(DrakesTestLab.Gear.GearHost.Current) },
+        ["testlab.photo"] = new Entry { Help = "Photo mode: " + DrakesTestLab.Photo.PhotoCommand.Usage, Run = p => GameRefs.LogToConsole("Photo: " + DrakesTestLab.Photo.PhotoCommand.Run(p.Skip(1).ToArray())) },
         ["testlab.labcoat"] = new Entry { Help = "Lab coat: 'testlab.labcoat' gives it, 'testlab.labcoat reload' re-reads its art from config/DrakesTestLab/dev/LabCoat, 'testlab.labcoat describe' logs what the body is wearing.", Run = LabCoatCommand }
     };
 

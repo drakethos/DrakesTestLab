@@ -1,5 +1,23 @@
 # DrakesTestLab
 
+## Unreleased
+
+- **Photo mode (F9 > Photo).** For README pictures of gear, NPCs and players: one button puts you on a wooden stage high in
+  the empty sky, away from terrain, trees, creatures and bases, with ten backdrops (open sky, timber hall, log cabin, stave
+  church, darkwood, stone keep, black marble, grausten, pine wood, red cloth), held clear weather, a held time of day and
+  no HUD. It is a mode of its own, not a test, and does not start while a test runs.
+  - F8 hides everything else on screen (messages, windows, the lab's own UI, other mods' menus) and brings it back; Esc
+    also brings it back. F7 saves a picture without any UI to `config/DrakesTestLab/photos/`. Left / Right change the
+    backdrop and Up / Down the light, also while the UI is hidden. Keys: `[Photo] HideUiKey`, `TakePhotoKey`.
+  - The tab can bring a creature or NPC up from where you were, standing still in front of the backdrop, switch the free
+    camera and turn your character to the camera.
+  - Leaving (or logging out, dying, starting a test) puts back your position, the time, the weather, the UI and everyone
+    you brought up. The stage is local scenery made of the game's own pieces: nothing of it is saved in the world, and
+    what you spawned on it is removed (dropped items come home with you).
+  - Scripts can drive all of it: console command `testlab.photo ...`, or the hook `photo` in a test. It can also spawn a
+    prefab on the stage, hold the camera at an angle and distance, keep one window visible, and save to a chosen file.
+  - Suite `DrakesTestLab-Photo`.
+
 ## 0.8.3
 
 - **`pressKey` held-only presses, per input layer.** `"down": false` makes the key (or game button) read as held for the

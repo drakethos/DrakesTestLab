@@ -314,6 +314,10 @@
     <Compile Include="UI\Toolbox\ToolboxTab.cs" />
 
     <Compile Include="UI\Toolbox\WorldTab.cs" />
+    <Compile Include="UI\Toolbox\PhotoTab.cs" />
+    <Compile Include="Photo\PhotoMode.cs" />
+    <Compile Include="Photo\PhotoStage.cs" />
+    <Compile Include="Photo\PhotoCommand.cs" />
 
     <Compile Include="UI\Toolbox\SpawnTab.cs" />
 

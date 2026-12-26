@@ -33,6 +33,9 @@ internal static class StateReset
         if (player == null)
             return;
 
+        // the photo stage is not part of any test's world
+        Photo.PhotoMode.End();
+
         // while recording a test this is one "reset" step, not the dozens of commands it runs
         if (Automation.Recorder.Active)
             Automation.Recorder.Add(new System.Collections.Generic.Dictionary<string, object?> { ["do"] = "reset" });

@@ -1,0 +1,471 @@
+{
+  "name": "PH-01 every backdrop, photos without UI, then everything put back",
+  "description": "Photos go to config/DrakesTestLab/photos/suite.",
+  "timeout": 180,
+  "steps": [
+    {
+      "do": "give",
+      "prefab": "ArmorIronChest",
+      "equip": true
+    },
+    {
+      "do": "give",
+      "prefab": "ArmorIronLegs",
+      "equip": true
+    },
+    {
+      "do": "give",
+      "prefab": "SwordIron",
+      "equip": true
+    },
+    {
+      "do": "give",
+      "prefab": "ShieldBanded",
+      "equip": true
+    },
+    {
+      "do": "spawn",
+      "prefab": "Skeleton",
+      "dx": 3,
+      "dz": 3
+    },
+    {
+      "do": "wait",
+      "seconds": 1.5
+    },
+    {
+      "do": "hook",
+      "name": "photo.remember"
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "on"
+      },
+      "expect": "on"
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "bring skeleton"
+      },
+      "contains": "Skeleton"
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "spawn Goblin"
+      },
+      "expect": "Goblin",
+      "label": "a prefab can be put on the stage"
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "me -2 2.5"
+      }
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "camera 15 5 1.3 5"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 1.5
+    },
+    {
+      "do": "screenshot",
+      "name": "bar visible"
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "ui hide"
+      }
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "state"
+      },
+      "contains": "UI hidden"
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "backdrop open sky"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.8
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/open-sky"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.4
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "backdrop timber hall"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.8
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/timber-hall"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.4
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "backdrop log cabin"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.8
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/log-cabin"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.4
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "backdrop stave church"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.8
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/stave-church"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.4
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "backdrop darkwood"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.8
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/darkwood"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.4
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "backdrop stone keep"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.8
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/stone-keep"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.4
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "backdrop black marble"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.8
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/black-marble"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.4
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "backdrop grausten"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.8
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/grausten"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.4
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "backdrop pine wood"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.8
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/pine-wood"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.4
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "backdrop red cloth"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.8
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/red-cloth"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.4
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "light evening"
+      }
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "backdrop open sky"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 1
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/open-sky-evening"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.4
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "light night"
+      }
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "backdrop stone keep"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 1
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/stone-keep-night"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.4
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "light late morning"
+      }
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "backdrop timber hall"
+      }
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "me mark"
+      }
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "me face"
+      }
+    },
+    {
+      "do": "pressKey",
+      "button": "Inventory"
+    },
+    {
+      "do": "wait",
+      "seconds": 0.8
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "ui only InventoryGui"
+      },
+      "label": "one window can stay while the HUD is hidden"
+    },
+    {
+      "do": "wait",
+      "seconds": 0.5
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/inventory-only 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.6
+    },
+    {
+      "do": "closeUi"
+    },
+    {
+      "do": "hook",
+      "name": "photo.missing",
+      "expect": "none",
+      "label": "this game has every piece the backdrops use"
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "off"
+      },
+      "expect": "off"
+    },
+    {
+      "do": "wait",
+      "seconds": 1
+    },
+    {
+      "do": "hook",
+      "name": "photo.compare",
+      "expect": "same",
+      "label": "leaving puts back place, time, weather, UI and people, and removes the stage"
+    },
+    {
+      "do": "screenshot",
+      "name": "back home"
+    }
+  ]
+}
