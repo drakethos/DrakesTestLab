@@ -17,6 +17,10 @@
   - Scripts can drive all of it: console command `testlab.photo ...`, or the hook `photo` in a test. It can also spawn a
     prefab on the stage, hold the camera at an angle and distance, keep one window visible, and save to a chosen file.
   - Suite `DrakesTestLab-Photo`.
+- **Results page: "Only failed" no longer gets out of step after a refresh.** Firefox put the tick back on reload
+  without running the filter, so the box showed ticked while every test was listed. The box now starts clear on
+  reload (`autocomplete="off"`), and the list follows the box on load and when the page comes back from the
+  back/forward cache. Reported by KYdl.
 
 ## 0.8.3
 

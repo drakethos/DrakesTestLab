@@ -38,7 +38,8 @@ internal static class ResultsReport
             sb.Append("</table></details>");
         }
 
-        sb.Append("<div class=\"filters\"><label><input type=\"checkbox\" id=\"onlyFailed\"> Only failed</label></div>");
+        // autocomplete off: Firefox otherwise restores the tick on refresh without running the filter (box ticked, all tests shown)
+        sb.Append("<div class=\"filters\"><label><input type=\"checkbox\" id=\"onlyFailed\" autocomplete=\"off\"> Only failed</label></div>");
 
         // where the time went
         var slowTests = new List<TestResult>(run);
@@ -165,7 +166,8 @@ internal static class ResultsReport
             sb.Append("</details>");
         }
 
-        sb.Append("<script>document.getElementById('onlyFailed').onchange=function(e){document.querySelectorAll('details.t').forEach(function(d){d.style.display=e.target.checked&&!d.classList.contains('t-Failed')?'none':''})}</script>");
+        // the list always follows the box: on change, on load, and when the page comes back from the back/forward cache
+        sb.Append("<script>(function(){var cb=document.getElementById('onlyFailed');function apply(){var on=cb.checked;document.querySelectorAll('details.t').forEach(function(d){d.style.display=on&&!d.classList.contains('t-Failed')?'none':''})}cb.onchange=apply;window.addEventListener('pageshow',apply);apply();})()</script>");
         sb.Append("</main></body></html>");
         return sb.ToString();
     }
