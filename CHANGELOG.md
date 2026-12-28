@@ -1,6 +1,6 @@
 # DrakesTestLab
 
-## Unreleased
+## 0.8.4
 
 - **Photo mode (F9 > Photo).** For README pictures of gear, NPCs and players: one button puts you on a wooden stage high in
   the empty sky, away from terrain, trees, creatures and bases, with ten backdrops (open sky, timber hall, log cabin, stave
@@ -21,6 +21,8 @@
   without running the filter, so the box showed ticked while every test was listed. The box now starts clear on
   reload (`autocomplete="off"`), and the list follows the box on load and when the page comes back from the
   back/forward cache. Reported by KYdl.
+- `[Rules] CreaturesHostile` off (calm creatures) leaves creatures flagged `DrakeMods_AlwaysHostile` alone, so the
+  arena foes of DrakesCombatTrainer still fight.
 
 ## 0.8.3
 
