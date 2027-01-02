@@ -1,13 +1,13 @@
 # DrakesTestLab
 
-## Unreleased
+## 0.9.0
 
 - **New lab coat.** Remodelled from scratch: a proper mid-thigh coat instead of a white shirt, with real sleeves and cuffs, a
   collar and notched lapels, a breast pocket with two pens, hip pockets, buttons, an open front and a back vent, folds in the
   cloth and stitched seams. The skirt hangs from the hips and follows the legs, so it stays in one piece when you run,
   crouch or sit. New icon.
 - **New lab glasses.** Rounded safety spectacles shaped to the face: a curved frame, nose pads, hinges and
-  temples that reach the ears, with see-through tinted lenses. New icon.
+  temples that reach the ears, with clear lenses. New icon.
 - **New clipboard.** A varnished board with a sprung steel clip, a pile of curling pages of lab notes and a pencil tucked under
   the clip. New icon. It is now held up in front of you to read, instead of hanging from the fist.
 - **Photo mode: `me hair <item or none>` and `me beard <item or none>`** change your look for the picture; leaving photo mode
@@ -24,7 +24,7 @@
 - **One real player is enough on a dedicated server.** `peerJoin` and the other `peer...` steps now work there: the server mod
   connects Bjornita, so the server and every mod on it see two players. When no real Player 2 is connected, she also stands in
   for `"on": "player2"` steps she can do (chat, PvP, attack, teleport); a test that needs a second game is still skipped, naming
-  the step. `[Connect] Player2` = `Auto` / `Real` / `Virtual`. Needs the DrakesTestLabServer that goes with this version.
+  the step. `[Connect] Player2` = `Auto` / `Real` / `Virtual`. Needs DrakesTestLabServer 0.9.0, which follows separately.
 - **The reset between tests covers a real Player 2**: her pose, PvP, items and rules no longer leak into the next test.
 - **Tests that need a real Player 2 are skipped with the reason** when none is connected, instead of failing.
 - **`CreaturesHostile` works by itself.** Creatures targeted you but never attacked until `testlab.hostile` was run as well, and

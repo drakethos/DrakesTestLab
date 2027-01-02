@@ -4,7 +4,7 @@
     <ThunderstoreAuthor>DrakeMods</ThunderstoreAuthor>
     <RootNamespace>DrakesTestLab</RootNamespace>
     <AssemblyName>DrakesTestLab</AssemblyName>
-    <Version>0.8.4</Version>
+    <Version>0.9.0</Version>
     <BepInPluginName>DrakesTestLab</BepInPluginName>
     <BepInGuid>com.drakemods.testlab</BepInGuid>
     <ModInfoClass>TestLabPlugin</ModInfoClass>

@@ -165,7 +165,7 @@ internal sealed class ToolboxHost : MonoBehaviour
         var x = Screen.width / scale / 2f - width / 2f;
         // nearly solid behind the text: it has to be readable over a bright sky
         var old = GUI.color;
-        GUI.color = new Color(0.04f, 0.05f, 0.06f, 0.88f);
+        GUI.color = new Color(0.02f, 0.025f, 0.03f, 0.98f); // the game blends in linear light: 0.88 came out mid-grey in the sun
         GUI.DrawTexture(new Rect(x, y, width, height), Texture2D.whiteTexture);
         GUI.color = old;
         GUI.Label(new Rect(x + 8f, y + 4f, width - 16f, height - 8f), content);

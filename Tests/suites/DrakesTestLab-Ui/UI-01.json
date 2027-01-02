@@ -1,0 +1,120 @@
+{
+  "name": "UI-01 a long text wraps into more rows; the test label is readable",
+  "timeout": 90,
+  "steps": [
+    {
+      "do": "clearInventory"
+    },
+    {
+      "do": "teleport",
+      "x": 6,
+      "z": 4,
+      "yaw": 180
+    },
+    {
+      "do": "place",
+      "prefab": "woodwall",
+      "as": "wall",
+      "dz": 2.5
+    },
+    {
+      "do": "place",
+      "prefab": "sign",
+      "as": "note",
+      "dz": 2.0,
+      "dy": 1.0
+    },
+    {
+      "do": "hook",
+      "name": "testlab.gear.equip"
+    },
+    {
+      "do": "wait",
+      "seconds": 0.5
+    },
+    {
+      "do": "lookAt",
+      "target": "note",
+      "distance": 1.5
+    },
+    {
+      "do": "wait",
+      "seconds": 0.5
+    },
+    {
+      "do": "hook",
+      "name": "testlab.gear.target",
+      "expect": "sign",
+      "label": "looking at the sign"
+    },
+    {
+      "do": "hook",
+      "name": "testlab.gear.set",
+      "args": {
+        "field": "text",
+        "value": "Short"
+      },
+      "expect": "Short"
+    },
+    {
+      "do": "hook",
+      "name": "testlab.gear.menu",
+      "args": {
+        "open": true
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.6
+    },
+    {
+      "do": "screenshot",
+      "name": "textbox-short"
+    },
+    {
+      "do": "hook",
+      "name": "testlab.gear.menu",
+      "args": {
+        "open": false
+      }
+    },
+    {
+      "do": "hook",
+      "name": "testlab.gear.set",
+      "args": {
+        "field": "text",
+        "value": "Plains outpost: bring linen, black metal and barley flour, then meet at the east gate before dusk. Ask for Bjornita if the door is barred, and mind the deathsquitos on the way back to the portal."
+      }
+    },
+    {
+      "do": "hook",
+      "name": "testlab.gear.menu",
+      "args": {
+        "open": true
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.6
+    },
+    {
+      "do": "screenshot",
+      "name": "textbox-long"
+    },
+    {
+      "do": "hook",
+      "name": "testlab.gear.menu",
+      "args": {
+        "open": false
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.3
+    },
+    {
+      "do": "screenshot",
+      "name": "test-label"
+    }
+  ]
+}

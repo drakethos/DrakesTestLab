@@ -227,6 +227,8 @@ internal static class PhotoMode
 
     private static void ToMark(Player p) => Place(p, PhotoStage.Point(new Vector3(0f, 0.05f, 0f)), Quaternion.Euler(0f, StageYaw, 0f));
 
+    private static readonly System.Reflection.FieldInfo? LookPitch = HarmonyLib.AccessTools.Field(typeof(Player), "m_lookPitch");
+
     /// <summary>Turns your character (not the camera) to look into the camera.</summary>
     public static void FaceCamera()
     {
@@ -235,6 +237,7 @@ internal static class PhotoMode
             return;
         var dir = cam.transform.position - _player.transform.position;
         dir.y = 0f;
+        LookPitch?.SetValue(_player, 0f); // eyes level: he keeps looking at the floor if you did
         if (dir.sqrMagnitude > 0.01f)
             Place(_player, _player.transform.position, Quaternion.LookRotation(dir)); // with the look direction, or the game turns you back
     }

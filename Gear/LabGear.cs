@@ -337,6 +337,7 @@ internal static class LabGear
     /// eyes show behind them. Without that material (not loaded yet, or renamed) they fall back to the frame's shader with a
     /// little glow, as an opaque lit panel.
     /// </summary>
+    private static Texture2D? _lensShine;
     private const string SolidLens = "LabGear_lens_mat";
 
     private static Material MakeLensMaterial(Material? donor)
@@ -347,11 +348,23 @@ internal static class LabGear
             var g = new Material(glass) { name = "LabGear_lens_glass" };
             foreach (var tex in g.GetTexturePropertyNames())
                 g.SetTexture(tex, null);
+            // clear spectacle glass: a hint of tint, a soft glint, and no mirror. The crystal reads its shine from a texture, and
+            // without one it counts as polished metal: the lenses showed the wall behind the camera instead of the eyes.
+            if (g.HasProperty("_MetallicGlossMap"))
+            {
+                _lensShine ??= new Texture2D(1, 1, TextureFormat.RGBA32, false, true) { name = "LabGear_lens_shine" };
+                _lensShine.SetPixel(0, 0, new Color(0f, 0f, 0f, 0.35f));
+                _lensShine.Apply();
+                g.SetTexture("_MetallicGlossMap", _lensShine);
+            }
             if (g.HasProperty("_Color"))
-                g.SetColor("_Color", new Color(0.45f, 0.90f, 0.92f, 0.34f));
-            foreach (var (name, value) in new[] { ("_Glossiness", 0.9f), ("_Metallic", 0f) })
+                g.SetColor("_Color", new Color(0.70f, 0.95f, 0.96f, 0.10f));
+            if (g.HasProperty("_EmissionColor"))
+                g.SetColor("_EmissionColor", Color.black);
+            foreach (var (name, value) in new[] { ("_Glossiness", 0.35f), ("_GlossMapScale", 1f), ("_Metallic", 0f), ("_GlossyReflections", 0f) })
                 if (g.HasProperty(name))
                     g.SetFloat(name, value);
+            g.EnableKeyword("_GLOSSYREFLECTIONS_OFF");
             TestLabPlugin.Log?.LogInfo($"Lab gear: lens glass from {glass.name} shader {glass.shader.name} queue {glass.renderQueue}.");
             return g;
         }
