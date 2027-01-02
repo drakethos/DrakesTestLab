@@ -27,7 +27,6 @@ public partial class TestLabPlugin : BaseUnityPlugin
         try { TestLabConfig.Bind(Config); }
         finally { Config.SaveOnConfigSet = saveOnSet; }
         Config.Save();
-        CreatureHostilityState.Enabled = !TestLabConfig.Instance.CreaturesHostile.Value;
         _harmony.PatchAll();
 
         _hotReload = new ConfigHotReload();

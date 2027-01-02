@@ -246,7 +246,7 @@ internal static class ChatSteps
         }
         else
         {
-            zdo = (VirtualPeers.Find(who) ?? throw new StepFailed($"no virtual player '{who}'")).PuppetZdo;
+            zdo = VirtualPeers.Find(who) is { } vp ? vp.PuppetZdo : PeerSteps.CharacterOf(who).GetComponent<ZNetView>().GetZDO();
         }
         if (zdo == null)
             throw new StepFailed($"{(who.Length == 0 ? "you" : who)}: no character");

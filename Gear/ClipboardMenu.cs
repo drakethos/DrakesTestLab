@@ -162,7 +162,7 @@ internal static class ClipboardMenu
             else
             {
                 var shown = has ? typed! : live;
-                var now = GUILayout.TextField(shown, GUILayout.MinWidth(160f));
+                var now = Ui.GrowField(shown, shown.IndexOf('\n') >= 0, GUILayout.MinWidth(160f));
                 if (now != shown)
                     Edits["f:" + f.Id] = now;
                 var changed = Edits.TryGetValue("f:" + f.Id, out typed) && typed != live;
@@ -291,7 +291,7 @@ internal static class ClipboardMenu
             {
                 var has = Edits.TryGetValue(r.Key, out var typed);
                 var shown = has ? typed! : r.Text;
-                var now = GUILayout.TextField(shown, GUILayout.MinWidth(180f));
+                var now = Ui.GrowField(shown, shown.IndexOf('\n') >= 0, GUILayout.MinWidth(180f));
                 if (now != shown)
                     Edits[r.Key] = now;
                 var changed = Edits.TryGetValue(r.Key, out typed) && typed != r.Text;

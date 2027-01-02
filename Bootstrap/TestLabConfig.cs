@@ -8,6 +8,16 @@ internal enum ArenaMode
     FindFlat
 }
 
+internal enum Player2Mode
+{
+    /// <summary>A real second client when there is one, else the virtual player where she can do the steps.</summary>
+    Auto,
+    /// <summary>Only a real second client; without one the tests that need it are skipped.</summary>
+    Real,
+    /// <summary>One real player: never wait for a second client.</summary>
+    Virtual
+}
+
 internal enum BootTarget
 {
     /// <summary>The classic lab: a throw-away local world and character.</summary>
@@ -27,6 +37,7 @@ internal sealed class TestLabConfig
     public ConfigEntry<float> ConnectTimeout { get; private set; } = null!;
     public ConfigEntry<string> ConnectCharacter { get; private set; } = null!;
     public ConfigEntry<string> ConnectRole { get; private set; } = null!;
+    public ConfigEntry<Player2Mode> ConnectPlayer2 { get; private set; } = null!;
     public ConfigEntry<bool> ConnectForceDirectJoin { get; private set; } = null!;
     public ConfigEntry<bool> ConnectQuitOnFailure { get; private set; } = null!;
     public ConfigEntry<float> ConnectQuitDelay { get; private set; } = null!;
@@ -161,6 +172,8 @@ internal sealed class TestLabConfig
             "Server connect mode: the fresh character file used on the server (recreated on every launch so each run starts with a clean character).");
         c.ConnectRole = config.Bind("Connect", "Role", "Player1",
             "Server connect mode: Player1 runs the test cases (and sends steps marked \"on\": \"player2\" to the second client); Player2 runs no tests and only does what Player 1 sends. The server gives each role to one client.");
+        c.ConnectPlayer2 = config.Bind("Connect", "Player2", Player2Mode.Auto,
+            "Server connect mode, who is Player 2. Auto = a real second client when one is connected, otherwise the virtual player ([Automation] Player2, Bjornita) for everything she can do, so one real player is enough. Real = only a real second client. Virtual = never wait for one. Needs DrakesTestLabServer with virtual players ([Control] VirtualPlayers) for her.");
         c.ConnectForceDirectJoin = config.Bind("Connect", "ForceDirectJoin", false,
             "Server connect mode: skip the PlayFab lookup and join Address directly, the way the game's own Join IP screen does. PlayFab only finds a server that registered itself there (crossplay on); a Steam-only / LAN / non-crossplay server never will, so the normal PlayFab-first join fails with \"EndPointNotOnInternet\" even though the server is reachable. Turn this on for that case.");
         c.ConnectQuitOnFailure = config.Bind("Connect", "QuitOnFailure", true,

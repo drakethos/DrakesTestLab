@@ -37,6 +37,8 @@ internal static class PeerSteps
                     name = TestLabConfig.Instance.Player2.Value;
                 var pos = Targets.PointFrom(step, P.transform.position + P.transform.right * 3f);
                 // "proxy": false = only record what she is sent, never answer (her client stays silent)
+                if (RemotePeers.OnServer)
+                    return JoinOnServer(step, name, pos, ctx);
                 var vp = VirtualPeers.Join(name, pos, step.Bool("puppet", true), step.Num("latency", 0f), step.Num("drop", 0f), step.Bool("streamWorld"), step.Bool("proxy", true));
                 var tag = step.First("as", "tag");
                 return WaitForPuppet(vp, tag.Length > 0 ? tag : vp.Name, ctx);
@@ -54,9 +56,17 @@ internal static class PeerSteps
             {
                 var vp = Need(step.First("peer", "name"));
                 var target = step.First("to", "target");
-                var pos = target.Length > 0
-                    ? (Targets.Find(ctx, target) ?? throw new StepFailed($"'{target}' not found")).transform.position
-                    : Targets.PointFrom(step, vp.Position);
+                Vector3 pos;
+                if (target.Length > 0)
+                {
+                    // "distance": in front of it instead of on the spot
+                    var at = (Targets.Find(ctx, target) ?? throw new StepFailed($"'{target}' not found")).transform;
+                    pos = at.position + at.forward * step.Num("distance", 0f);
+                }
+                else
+                {
+                    pos = Targets.PointFrom(step, vp.Position);
+                }
                 VirtualPeers.Move(vp, pos);
                 return Frames(2);
             }
@@ -142,7 +152,7 @@ internal static class PeerSteps
                 var t = step.First("target", "at");
                 var target = t.Length == 0 || t.Equals("me", StringComparison.OrdinalIgnoreCase) ? P.gameObject : AttackTarget(t, ctx);
                 ctx.Log($"  {vp.Name} {PvpSteps.PeerAttack(vp, step, target)}");
-                return Wait(step.Num("wait", 0.3f) + vp.ClientSocket.Latency * 2f, ctx);
+                return Wait(step.Num("wait", 0.3f) + vp.Latency * 2f, ctx);
             }
             case "peerhealth":
             {
@@ -181,10 +191,9 @@ internal static class PeerSteps
 
     private static GameObject AttackTarget(string name, RunContext ctx)
     {
-        if (name.Length == 0)
-            name = TestLabConfig.Instance.Player2.Value;
-        if (VirtualPeers.Find(name) is { } vp)
-            return vp.Puppet ?? throw new StepFailed($"{vp.Name}'s character is not in the world");
+        name = NameOr2(name);
+        if (VirtualPeers.Find(name) != null || RemotePeers.IsOtherRole(name) || RemotePeers.OtherPlayer(name) != null)
+            return CharacterOf(name);
         return Targets.Find(ctx, name) ?? throw new StepFailed($"'{name}' not found");
     }
 
@@ -200,6 +209,18 @@ internal static class PeerSteps
     {
         for (var i = 0; i < n; i++)
             yield return null;
+    }
+
+    private static IEnumerator JoinOnServer(Dictionary<string, object?> step, string name, Vector3 pos, RunContext ctx)
+    {
+        VirtualPeer? vp = null;
+        var join = ServerPeers.Join(step, name, pos, ctx, p => vp = p);
+        while (join.MoveNext())
+            yield return join.Current;
+        var tag = step.First("as", "tag");
+        var wait = WaitForPuppet(vp!, tag.Length > 0 ? tag : vp!.Name, ctx);
+        while (wait.MoveNext())
+            yield return wait.Current;
     }
 
     private static IEnumerator WaitForPuppet(VirtualPeer vp, string tag, RunContext ctx)
@@ -236,7 +257,7 @@ internal static class PeerSteps
             if (targetPeer == vp.Uid)
                 throw new StepFailed($"{vp.Name} owns '{target}': their own client would run {method} itself, nothing reaches the server (peerOwn it to someone else first)");
             if (targetPeer == 0L)
-                targetPeer = ZDOMan.GetSessionID();
+                targetPeer = PeerUid("host");
         }
         else
         {
@@ -250,7 +271,7 @@ internal static class PeerSteps
         ctx.Log($"  {vp.Name} -> {method}({string.Join(", ", args.Select(a => Convert.ToString(a, CultureInfo.InvariantCulture)))}){(sender != null ? $" as sender {sender}" : "")}");
 
         // the server reads it on its next update; give replies time to come back
-        var until = Time.realtimeSinceStartup + step.Num("wait", 0.2f) + vp.ClientSocket.Latency * 2f;
+        var until = Time.realtimeSinceStartup + step.Num("wait", 0.2f) + vp.Latency * 2f;
         yield return null;
         while (Time.realtimeSinceStartup < until && !ctx.TimedOut)
             yield return null;
@@ -306,12 +327,15 @@ internal static class PeerSteps
             case "emote":
                 return ChatSteps.EmoteCheck(a);
             case "peeranim":
-                return PeerPose.Check(Need(a.First("peer", "name")), a);
+            {
+                var who = NameOr2(a.First("peer", "name"));
+                return PeerPose.Check(who, CharacterOf(who), a);
+            }
             case "peerconnected":
             {
                 var name = a.First("peer", "name");
                 var vp = VirtualPeers.Find(name);
-                var connected = vp != null && vp.Connected;
+                var connected = vp != null ? vp.Connected : RemotePeers.OtherPlayer(name) != null;
                 var want = a.Bool("expect", true);
                 return (connected == want, connected ? $"{name} is connected" : $"{name} is not connected");
             }
@@ -386,23 +410,50 @@ internal static class PeerSteps
 
     // ------------------------------------------------------------------ helpers
 
+    /// <summary>No name means player 2: the virtual one that joined ([Automation] Player2, Bjornita), else the real one on a dedicated server.</summary>
+    private static string NameOr2(string name) =>
+        name.Length > 0 ? name
+        : VirtualPeers.Find(TestLabConfig.Instance.Player2.Value) != null || !RemotePeers.OnServer ? TestLabConfig.Instance.Player2.Value
+        : VirtualPeers.All.Count == 1 ? VirtualPeers.All[0].Name : RemotePeers.Player2;
+
+    /// <summary>
+    /// Another player's character as this game shows it: a virtual player, or a real one on a dedicated server ("player2", or a
+    /// character name). For a real player this is what truly arrived over the network, so a mod that forgot to sync shows here.
+    /// </summary>
+    internal static GameObject CharacterOf(string name)
+    {
+        if (VirtualPeers.Find(name) is { } vp)
+            return vp.Puppet ?? throw new StepFailed($"{vp.Name}'s character is not in the world");
+        if (RemotePeers.OtherPlayer(name) is { } real)
+            return real.gameObject;
+        throw new StepFailed(RemotePeers.OnServer
+            ? $"'{name}' is not loaded in this game: too far away, not spawned, or never pinged (bring them here: {{ \"do\": \"teleport\", \"on\": \"player2\", ... }})"
+            : $"no virtual player '{name}' (peerJoin first)");
+    }
+
     /// <summary>A connected virtual player; no name = [Automation] Player2 (Bjornita).</summary>
     private static VirtualPeer Need(string name)
     {
         if (name.Length == 0)
             name = TestLabConfig.Instance.Player2.Value;
-        return VirtualPeers.Find(name) ?? throw new StepFailed($"no virtual player '{name}' (peerJoin first)");
+        return VirtualPeers.Find(name) ?? throw new StepFailed($"no virtual player '{name}' (peerJoin first)"
+            + (RemotePeers.OnServer ? "; a real Player 2 gets the plain step with \"on\": \"player2\" instead" : ""));
     }
 
     /// <summary>A peer id: me / host / server = this game, a virtual player's name, or a number.</summary>
     private static long PeerUid(string who)
     {
+        // on a dedicated server the host is not this game
+        if (ZNet.instance != null && !ZNet.instance.IsServer() && (who.Equals("host", StringComparison.OrdinalIgnoreCase) || who.Equals("server", StringComparison.OrdinalIgnoreCase)))
+            return ZNet.instance.GetServerPeer()?.m_uid ?? throw new StepFailed("not connected to a server");
         if (who.Length == 0 || who.Equals("me", StringComparison.OrdinalIgnoreCase) || who.Equals("host", StringComparison.OrdinalIgnoreCase)
             || who.Equals("server", StringComparison.OrdinalIgnoreCase))
             return ZDOMan.GetSessionID();
         var vp = VirtualPeers.Find(who);
         if (vp != null)
             return vp.Uid;
+        if (RemotePeers.IsOtherRole(who) && RemotePeers.OtherUid != 0L)
+            return RemotePeers.OtherUid;
         if (long.TryParse(who, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n))
             return n;
         throw new StepFailed($"'{who}' is not me, host, a virtual player or a peer id");
@@ -415,7 +466,7 @@ internal static class PeerSteps
         if (uid == ZDOMan.GetSessionID())
             return "me";
         var vp = VirtualPeers.All.Find(p => p.Uid == uid);
-        return vp != null ? vp.Name : $"peer {uid}";
+        return vp != null ? vp.Name : uid == RemotePeers.OtherUid ? "the other player" : $"peer {uid}";
     }
 
     private static ZDO Zdo(RunContext ctx, string target)

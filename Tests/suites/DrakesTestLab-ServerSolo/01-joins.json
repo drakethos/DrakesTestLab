@@ -1,0 +1,113 @@
+{
+  "name": "SS-01 Bjornita joins through the server mod",
+  "timeout": 120,
+  "steps": [
+    {
+      "do": "clearInventory"
+    },
+    {
+      "do": "teleport",
+      "dx": 0.01,
+      "dz": 0,
+      "yaw": 0
+    },
+    {
+      "do": "hook",
+      "name": "testlab.serverLoop"
+    },
+    {
+      "do": "wait",
+      "seconds": 1
+    },
+    {
+      "do": "peerJoin",
+      "name": "Bjornita",
+      "dx": 0,
+      "dz": 2.5,
+      "as": "bjornita"
+    },
+    {
+      "do": "server",
+      "cmd": "virtual.list",
+      "expect": "Bjornita"
+    },
+    {
+      "do": "server",
+      "cmd": "znet.peers",
+      "contains": "Bjornita"
+    },
+    {
+      "do": "check",
+      "check": "peerConnected",
+      "name": "Bjornita"
+    },
+    {
+      "do": "check",
+      "check": "zdoOwner",
+      "target": "bjornita",
+      "expect": "Bjornita"
+    },
+    {
+      "do": "peerChat",
+      "peer": "Bjornita",
+      "text": "/s hello from the server"
+    },
+    {
+      "do": "check",
+      "check": "chatSeen",
+      "from": "Bjornita",
+      "type": "shout",
+      "contains": "hello from the server"
+    },
+    {
+      "do": "chat",
+      "text": "/s hello Bjornita"
+    },
+    {
+      "do": "check",
+      "check": "peerHeard",
+      "peer": "Bjornita",
+      "type": "shout",
+      "contains": "hello Bjornita",
+      "label": "what the server sends her reaches her"
+    },
+    {
+      "do": "peerEmote",
+      "peer": "Bjornita",
+      "emote": "sit"
+    },
+    {
+      "do": "wait",
+      "seconds": 1
+    },
+    {
+      "do": "check",
+      "check": "emote",
+      "who": "Bjornita",
+      "expect": "sit"
+    },
+    {
+      "do": "screenshot",
+      "name": "bjornita-on-server"
+    },
+    {
+      "do": "peerMove",
+      "peer": "Bjornita",
+      "dx": 3,
+      "dz": 0
+    },
+    {
+      "do": "peerLeave",
+      "peer": "Bjornita"
+    },
+    {
+      "do": "wait",
+      "seconds": 1
+    },
+    {
+      "do": "server",
+      "cmd": "virtual.list",
+      "expect": ""
+    }
+  ]
+}

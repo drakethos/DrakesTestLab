@@ -164,7 +164,6 @@ internal static class CombatRunner
         _stop = false;
         Tally = "";
         var result = new CombatResult { Title = "Combat Lab results" };
-        var hostileBefore = CreatureHostilityState.Enabled;
         Status = "Waiting for the world to be ready...";
 
         // the world, the lab's own arena and any auto-load case must be finished first (same wait as the suites)
@@ -450,7 +449,7 @@ internal static class CombatRunner
         {
             ModEnvironment.RestoreTest();
             ModEnvironment.TestScope = false;
-            CreatureHostilityState.Enabled = hostileBefore;
+            CreatureHostilityState.CombatRun = false;
             Fighting = false;
             CombatRecorder.End();
             ResetState(null, home, homeRot);
@@ -554,7 +553,7 @@ internal static class CombatRunner
 
         // ---- setup: clean state, creatures hostile, the loadout on, foes placed
         ResetState(null, home, homeRot);
-        CreatureHostilityState.Enabled = false;       // creatures hostile: this is the point
+        CreatureHostilityState.CombatRun = true;       // creatures hostile: this is the point
         yield return null;
         // the gear must really be on before the fight: a fight in a half-equipped state measures punching, not the gear.
         // Equipping can take a moment (equip actions are queued), so wait for it, nudge it, and redo the whole setup if it never lands.

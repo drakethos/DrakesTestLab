@@ -26,8 +26,23 @@ backend, so the server runs with crossplay on (Docker: `CROSSPLAY=true`). The se
 
 Run on one PC against the Docker server: `DrakesTestLab-SelfTest` gave 8 passed, 2 failed, 1 skipped.
 `11-virtual-player` fails by design: a virtual player (`peerJoin`) is an in-process fake connection, and "virtual players
-need this game to be the server". Against a dedicated server there is no such game, so a second player has to be real.
-That is the Player 2 work.
+need this game to be the server". That was the reason for the real Player 2, and later for virtual players on the server (below).
+
+## One real player (virtual Player 2 on the server)
+
+The server mod can connect Bjornita itself, so one person with one game can test on a dedicated server. `peerJoin` on a
+server asks for her (`DTL_Ctl` `virtual.join`); the server runs the game's own connection code for her, gives her a
+character, and passes what it sends her to Player 1's game, which answers for her. She is a second peer to the server and to
+every mod on it. She is **not** a second game: nothing that lives only on a client (its copy of a synced setting, its UI,
+a mod's code there) can be read from her.
+
+- `[Connect] Player2` on Player 1: `Auto` (default: the real one if connected, else Bjornita), `Real`, `Virtual`.
+- `"on": "player2"` steps she can do without a game: `chat`, `pvp`, `attack`, `teleport`, `wait`, `ping`, `reset`. A test
+  with any other is skipped and says which step needs a real Player 2. `serverConfig` then checks only the server and Player 1.
+- On the server, `[Control] VirtualPlayers` (default on) allows it. Only the Player1 client can ask; she gets a made-up
+  Steam id, no admin rights, and leaves with Player 1.
+- Tested in one game with both halves loaded (`Tests/suites/DrakesTestLab-ServerSolo`, server mod with `[Dev] RunOnHost`),
+  not yet against a separate dedicated server.
 
 ## Design
 
@@ -58,8 +73,8 @@ at a time and waits for the answer. A test case stays a single JSON file with on
 3. Done: `[Connect] Role` and the passive Player 2 client.
 4. Partly done: the chest scenarios of `11-virtual-player` run for real (tests 03 and 04). Still open: the forged-claim and
    disconnect-cleanup parts.
-5. Open: a skipped-with-reason result when a test needs Player 2 and none is connected (today the step fails with
-   "no Player 2 connected" after `connectTimeout`).
+5. Built, not yet run against a server: a test that needs Player 2 is skipped with the reason when none is connected, the reset
+   between tests reaches Player 2, and Player 1 can check the real Player 2's character (`peerAnim`, `emote`, `pvp`, `health`).
 
 ## What to test with it, in order
 

@@ -1,154 +1,114 @@
-"""Draws the lab gear art: one atlas for the clipboard and glasses meshes, and the two inventory icons.
+"""Paints gear_atlas.png, the one texture of the clipboard and the glasses frame (the models and the icons come from
+build_clipboard.py and build_glasses.py).
 
-    python Gear/Art/make_art.py        (run from the repo root; writes next to this script)
+    python3 Gear/Art/make_art.py        (writes next to this script; the handwriting is kept in handwriting.png)
 
-Atlas layout (512 x 512, pixel rects, y down):
+Layout in a 512-unit square, y down (drawn at twice that):
     paper   (0,0)-(300,420)     lined page with handwritten notes
-    board   (320,0)-(512,200)   brown masonite
+    board   (320,0)-(512,200)   varnished wood
     clip    (320,220)-(512,300) brushed steel
-    black   (320,320)-(416,416) matte black plastic (glasses frames)
-    lens    (416,320)-(512,416) dark smoky lens
+    black   (320,320)-(416,416) black acetate (glasses frame)
+    lens    (416,320)-(512,416) lens, when the game has no glass material
+    swatches (0,436)-(256,500)  32 wide each: page edge, pencil, cut wood, graphite, eraser, brass
 """
 import math
 import os
-import random
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-random.seed(7)
+S = 2
+rng = np.random.default_rng(7)
+INK = (34, 42, 74, 255)
 
 
-def font(name, size):
-    for candidate in (name, "Inkfree.ttf", "segoepr.ttf", "arial.ttf"):
-        try:
-            return ImageFont.truetype(os.path.join("C:/Windows/Fonts", candidate), size)
-        except OSError:
-            continue
-    return ImageFont.load_default()
+def cloud(w, h, cells, seed):
+    """Smooth noise around 0, about -1..1."""
+    a = np.random.default_rng(seed).random((cells[1], cells[0])) * 255
+    im = Image.fromarray(a.astype(np.uint8)).resize((w, h), Image.BICUBIC)
+    return np.asarray(im, np.float32) / 127.5 - 1
 
 
-def noise(img, box, amount):
-    px = img.load()
-    x0, y0, x1, y1 = box
-    for y in range(y0, y1):
-        for x in range(x0, x1):
-            r, g, b, a = px[x, y]
-            n = random.randint(-amount, amount)
-            px[x, y] = (max(0, min(255, r + n)), max(0, min(255, g + n)), max(0, min(255, b + n)), a)
+def put(img, box, rgb):
+    img.paste(Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)).convert("RGBA"), (box[0] * S, box[1] * S))
 
 
-def atlas():
-    img = Image.new("RGBA", (512, 512), (40, 40, 40, 255))
-    d = ImageDraw.Draw(img)
+def flat(w, h, colour):
+    return np.ones((h * S, w * S, 3), np.float32) * np.array(colour, np.float32)
 
-    # --- paper -------------------------------------------------------------
-    d.rectangle((0, 0, 299, 419), fill=(246, 241, 226, 255))
-    noise(img, (0, 0, 300, 420), 5)
-    d = ImageDraw.Draw(img)
-    # margin line and ruling
-    d.line((34, 0, 34, 419), fill=(222, 140, 140, 255), width=2)
+
+def paper(img):
+    w, h = 300, 420
+    a = flat(w, h, (240, 231, 205))
+    a += cloud(w * S, h * S, (5, 7), 1)[..., None] * np.array((5, 7, 11)) + rng.normal(0, 2.2, (h * S, w * S, 1))
+    yy, xx = np.mgrid[0:h * S, 0:w * S] / S
+    edge = np.minimum(np.minimum(xx, w - xx), np.minimum(yy, h - yy))
+    a *= (1 - 0.16 * np.exp(-edge / 9))[..., None] ** np.array((.7, 1, 1.6))
+    ring = np.hypot(xx - 238, yy - 362)                                   # somebody put their mead down on it
+    k = (np.exp(-((ring - 40) / 1.8) ** 2) * .34 + np.exp(-((ring - 36) / 5) ** 2) * .10) * (0.7 + 0.5 * cloud(w * S, h * S, (9, 11), 4))
+    a = a * (1 - k[..., None]) + np.array((150, 92, 36)) * k[..., None]
+    put(img, (0, 0), a)
+    page = Image.new("RGBA", (w * S, h * S)); d = ImageDraw.Draw(page)
     for y in range(44, 420, 26):
-        d.line((0, y, 299, y), fill=(170, 190, 220, 255), width=1)
-    # two punched holes at the top (where the clip sits)
-    for x in (120, 180):
-        d.ellipse((x - 5, 10, x + 5, 20), fill=(120, 110, 95, 255))
-
-    ink = (38, 46, 78, 255)
-    faint = (90, 96, 120, 255)
-    hand = font("Inkfree.ttf", 22)
-    small = font("Inkfree.ttf", 17)
-    lines = [
-        ("LAB NOTES", hand, ink, 0),
-        ("piece hp 100% - ok", small, ink, 1),
-        ("Drake_Clipboard", small, ink, 2),
-        ("spawn: Greydwarf x3", small, ink, 3),
-        ("[x] ward on  [ ] off", small, ink, 4),
-        ("zdo 1:4471  owner me", small, faint, 5),
-        ("fix hover text !!", small, ink, 6),
-        ("chest 12/24  wood 300", small, faint, 7),
-        ("~ ~ ~ ~ ~ ~ ~ ~", small, faint, 8),
-        ("TODO repair wall", small, ink, 9),
-        ("retest after rebuild", small, faint, 10),
-        ("ok ok ok", small, ink, 11),
-    ]
-    for text, f, colour, row in lines:
-        y = 24 + row * 26
-        # each line gets its own little tilt, like real handwriting
-        layer = Image.new("RGBA", (300, 40), (0, 0, 0, 0))
-        ld = ImageDraw.Draw(layer)
-        ld.text((44 + random.randint(-3, 6), 4), text, font=f, fill=colour)
-        layer = layer.rotate(random.uniform(-1.6, 1.6), resample=Image.BICUBIC, expand=False)
-        img.alpha_composite(layer, (0, y))
-    d = ImageDraw.Draw(img)
-    # a scribbled underline and a circled word
-    for i in range(70):
-        x = 44 + i * 2
-        d.point((x, 50 + int(2 * math.sin(i * 0.9))), fill=ink)
-    d.ellipse((40, 180, 120, 212), outline=ink, width=2)
-    # a few stray marks
-    for _ in range(16):
-        x, y = random.randint(40, 290), random.randint(300, 410)
-        d.line((x, y, x + random.randint(-12, 12), y + random.randint(-4, 4)), fill=faint, width=1)
-
-    # --- board: brown masonite ---------------------------------------------
-    d.rectangle((320, 0, 511, 199), fill=(122, 82, 48, 255))
-    noise(img, (320, 0, 512, 200), 10)
-    d = ImageDraw.Draw(img)
-    for _ in range(120):
-        x, y = random.randint(320, 511), random.randint(0, 199)
-        d.point((x, y), fill=(96, 62, 34, 255))
-
-    # --- clip: brushed steel -------------------------------------------------
-    for y in range(220, 300):
-        shade = 165 + int(40 * math.sin((y - 220) / 80 * math.pi))
-        d.line((320, y, 511, y), fill=(shade, shade + 4, shade + 8, 255))
-    noise(img, (320, 220, 512, 300), 6)
-    d = ImageDraw.Draw(img)
-
-    # --- black plastic -------------------------------------------------------
-    d.rectangle((320, 320, 415, 415), fill=(22, 22, 24, 255))
-    noise(img, (320, 320, 416, 416), 3)
-    d = ImageDraw.Draw(img)
-    # --- lens: smoky dark glass with a highlight -----------------------------
-    d.rectangle((416, 320, 511, 415), fill=(34, 38, 46, 255))
-    for i in range(30):
-        d.line((430 + i, 330, 470 + i, 400), fill=(60 + i, 66 + i, 78 + i, 255))
-    img.save(os.path.join(HERE, "gear_atlas.png"))
+        d.line((0, y * S, w * S, y * S), fill=(120, 150, 190, 120), width=2)
+    d.line((34 * S, 0, 34 * S, h * S), fill=(200, 90, 90, 150), width=3)
+    notes = Image.open(os.path.join(HERE, "handwriting.png"))
+    # rows of the old page that are kept, in their new order (row 0 = the heading)
+    for new, old in enumerate((0, 1, 3, 4, 6, 9, 10)):
+        strip = notes.crop((38, 23 + old * 26, 300, 51 + old * 26)).resize((262 * S, 28 * S), Image.LANCZOS)
+        strip.putalpha(strip.getchannel("A").point(lambda v: min(255, int(v * 1.9))))
+        page.alpha_composite(strip, (38 * S, (49 + new * 26) * S))
+    # ticks in the margin
+    for row in (1, 2, 3):
+        x, y = 15 * S, (66 + row * 26) * S
+        d.line((x - 8, y - 4, x - 1, y + 5, x + 14, y - 16), fill=(40, 120, 66, 255), width=5, joint="curve")
+    # a bubbling flask, drawn by hand (each stroke wobbles a little)
+    def stroke(points, width=4, fill=INK):
+        out = []
+        for (x0, y0), (x1, y1) in zip(points, points[1:]):
+            for t in np.linspace(0, 1, 9):
+                out.append(((x0 + (x1 - x0) * t + .5 * math.sin(y0 + t * 7)) * S, (y0 + (y1 - y0) * t + .5 * math.cos(x0 + t * 6)) * S))
+        d.line(out, fill=fill, width=width, joint="curve")
+    fx, fy = 104, 262
+    d.polygon([(int(x * S), int(y * S)) for x, y in ((fx - 25, fy + 92), (fx + 25, fy + 92), (fx + 41, fy + 124), (fx + 36, fy + 133), (fx - 36, fy + 133), (fx - 41, fy + 124))], fill=(76, 170, 96, 130))
+    stroke([(fx - 11, fy + 24), (fx - 11, fy + 62), (fx - 42, fy + 124), (fx - 36, fy + 134), (fx + 36, fy + 134), (fx + 42, fy + 124), (fx + 11, fy + 62), (fx + 11, fy + 24)], 5)
+    stroke([(fx - 15, fy + 24), (fx + 15, fy + 23)], 6); stroke([(fx - 25, fy + 92), (fx - 8, fy + 95), (fx + 9, fy + 90), (fx + 25, fy + 93)], 4)
+    for x, y, r in ((-12, 112, 5), (8, 105, 4), (16, 120, 6), (-2, 78, 4), (3, 50, 3), (-3, 12, 4), (6, -1, 5)):
+        d.ellipse(((fx + x - r) * S, (fy + y - r) * S, (fx + x + r) * S, (fy + y + r) * S), outline=INK, width=3)
+    stroke([(170, 312), (186, 298), (198, 306), (214, 282), (232, 290), (254, 264)], 5, (170, 50, 44, 255))           # and a chart that goes up
+    stroke([(166, 270), (166, 320), (260, 320)], 4); stroke([(245, 263), (255, 263), (254, 273)], 5, (170, 50, 44, 255))
+    img.alpha_composite(page, (0, 0))
 
 
-def rounded(d, box, r, **kw):
-    d.rounded_rectangle(box, radius=r, **kw)
+def board(img):
+    w, h = 192, 200
+    yy, xx = np.mgrid[0:h * S, 0:w * S] / S
+    warp = xx + 7 * cloud(w * S, h * S, (4, 3), 11) + 2.5 * cloud(w * S, h * S, (14, 5), 12)
+    grain = .5 + .5 * np.sin(warp * .62 + 3 * np.sin(warp * .11))
+    fine = np.asarray(Image.fromarray((rng.random((8, w * S)) * 255).astype(np.uint8)).resize((w * S, h * S), Image.BICUBIC), np.float32) / 255
+    a = flat(w, h, (134, 84, 44)) * (0.80 + 0.22 * grain + 0.16 * (fine - .5))[..., None]
+    a += cloud(w * S, h * S, (3, 4), 13)[..., None] * 8
+    put(img, (320, 0), a)
 
 
-def clipboard_icon():
-    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    rounded(d, (12, 6, 52, 60), 4, fill=(118, 78, 44, 255), outline=(70, 44, 22, 255), width=2)
-    d.rectangle((16, 14, 48, 56), fill=(245, 240, 225, 255))
-    for y in (24, 31, 38, 45):
-        d.line((20, y, 44 - (y % 11), y), fill=(60, 70, 110, 255), width=2)
-    rounded(d, (24, 2, 40, 14), 3, fill=(190, 194, 200, 255), outline=(110, 114, 120, 255), width=1)
-    img.save(os.path.join(HERE, "clipboard_icon.png"))
+def steel(img, box, base, seed):
+    x0, y0, x1, y1 = box; w, h = x1 - x0, y1 - y0
+    streak = np.asarray(Image.fromarray((np.random.default_rng(seed).random((h * S, 6)) * 255).astype(np.uint8)).resize((w * S, h * S), Image.BICUBIC), np.float32) / 255 - .5
+    shade = 1 + .20 * np.sin(np.linspace(0, math.pi, h * S))[:, None] - .1 + .16 * streak
+    put(img, (x0, y0), flat(w, h, base) * shade[..., None])
 
 
-def glasses_icon():
-    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    black = (18, 18, 20, 255)
-    lens = (70, 80, 100, 220)
-    rounded(d, (4, 22, 29, 42), 6, fill=lens, outline=black, width=3)
-    rounded(d, (35, 22, 60, 42), 6, fill=lens, outline=black, width=3)
-    d.line((29, 30, 35, 30), fill=black, width=3)
-    d.line((4, 28, 0, 24), fill=black, width=3)
-    d.line((60, 28, 64, 24), fill=black, width=3)
-    d.line((10, 27, 18, 25), fill=(200, 210, 230, 160), width=2)
-    d.line((41, 27, 49, 25), fill=(200, 210, 230, 160), width=2)
-    img.save(os.path.join(HERE, "glasses_icon.png"))
+def main():
+    img = Image.new("RGBA", (512 * S, 512 * S), (40, 40, 40, 255))
+    paper(img); board(img); steel(img, (320, 220, 512, 300), (150, 156, 164), 3)
+    put(img, (320, 320), flat(96, 96, (24, 24, 27)) + rng.normal(0, 2, (96 * S, 96 * S, 1)))
+    put(img, (416, 320), flat(96, 96, (70, 130, 134)) + cloud(96 * S, 96 * S, (3, 3), 9)[..., None] * 18)
+    for i, c in enumerate(((226, 215, 186), (214, 150, 38), (214, 172, 118), (40, 40, 44), (196, 104, 96), (178, 138, 62))):
+        put(img, (i * 32, 436), flat(32, 64, c) + rng.normal(0, 4, (64 * S, 32 * S, 1)))
+    img.convert("RGB").save(os.path.join(HERE, "gear_atlas.png"), optimize=True)
+    print("wrote gear_atlas.png")
 
 
 if __name__ == "__main__":
-    atlas()
-    clipboard_icon()
-    glasses_icon()
-    print("wrote gear_atlas.png, clipboard_icon.png, glasses_icon.png in", HERE)
+    main()

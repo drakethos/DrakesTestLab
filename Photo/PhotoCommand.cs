@@ -12,9 +12,9 @@ namespace DrakesTestLab.Photo;
 /// </summary>
 internal static class PhotoCommand
 {
-    public const string Usage = "on | off | backdrop <name or number> | light <name or 0..1> | bring <creature or NPC> | spawn <prefab> | clear | "
-                                + "me <x> <z> / me away / me mark / me face | camera <yaw> <distance> [height] [pitch] / camera off | "
-                                + "ui hide / ui show / ui only <window> | shot <file> [size 1-4] | state";
+    public const string Usage = "on | off | backdrop <name or number> | light <name or 0..1> | sun <strength 0..1, 1 = the game's own> | bring <creature or NPC> | spawn <prefab> | clear | "
+                                + "me <x> <z> / me away / me mark / me face / me hair <item or none> / me beard <item or none> / me clipboard read or show | camera <yaw> <distance> [height] [pitch] / camera off | "
+                                + "ui hide / ui show / ui only <window> | shot <file> [size 1-4] | cutout <file> [pixels] | state";
 
     public static string Run(string[] words)
     {
@@ -22,7 +22,7 @@ internal static class PhotoCommand
         var rest = string.Join(" ", words.Skip(1));
         if (what == "on")
             return PhotoMode.Begin(TestRunner.Running) is { } why ? throw new InvalidOperationException(why) : "on";
-        if (what is not ("off" or "state" or "backdrop" or "light" or "bring" or "spawn" or "clear" or "me" or "camera" or "ui" or "shot"))
+        if (what is not ("off" or "state" or "backdrop" or "light" or "sun" or "bring" or "spawn" or "clear" or "me" or "camera" or "ui" or "shot" or "cutout"))
             return Usage;
         if (what == "off")
         {
@@ -59,6 +59,9 @@ internal static class PhotoCommand
                 PhotoMode.SetTime(time);
                 return PhotoMode.LightName();
             }
+            case "sun":
+                PhotoLight.Strength = Mathf.Clamp01(Number(words, 1, null));
+                return $"sun {PhotoLight.Strength:0.##}";
             case "bring":
             {
                 var c = rest.Length > 0 ? PhotoMode.FindLoaded(rest) : PhotoMode.Nearby().FirstOrDefault();
@@ -75,6 +78,17 @@ internal static class PhotoCommand
                 if (rest == "away") PhotoMode.MoveMe(-12f, -10f);
                 else if (rest == "mark") PhotoMode.ToMark();
                 else if (rest == "face") PhotoMode.FaceCamera();
+                else if (words.Length > 1 && words[1] is ("hair" or "beard"))
+                {
+                    if (words.Length != 3 || !PhotoMode.SetLook(words[1] == "beard", words[2]))
+                        throw new InvalidOperationException($"no {words[1]} '{(words.Length > 2 ? words[2] : "")}'");
+                }
+                else if (words.Length == 3 && words[1] == "clipboard" && words[2] is "read" or "show")
+                {
+                    // for the picture it also stays up through an emote
+                    Gear.ClipboardHold.ShowPage = words[2] == "show";
+                    Gear.ClipboardHold.Always = true;
+                }
                 else PhotoMode.MoveMe(Number(words, 1, null), Number(words, 2, null));
                 return rest;
             case "camera":
@@ -96,6 +110,12 @@ internal static class PhotoCommand
                 }
                 else throw new InvalidOperationException("ui hide | ui show | ui only <window>");
                 return rest;
+            case "cutout":
+            {
+                var pixels = words.Length > 2 && int.TryParse(words[words.Length - 1], out var px) ? px : 0;
+                var file = pixels > 0 ? string.Join(" ", words.Skip(1).Take(words.Length - 2)) : rest;
+                return file.Length > 0 ? PhotoMode.Cutout(file, pixels > 0 ? pixels : 1024) : throw new InvalidOperationException("cutout <file> [pixels]");
+            }
             default: // shot
             {
                 if (PhotoMode.Busy)

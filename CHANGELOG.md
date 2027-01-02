@@ -1,5 +1,42 @@
 # DrakesTestLab
 
+## Unreleased
+
+- **New lab coat.** Remodelled from scratch: a proper mid-thigh coat instead of a white shirt, with real sleeves and cuffs, a
+  collar and notched lapels, a breast pocket with two pens, hip pockets, buttons, an open front and a back vent, folds in the
+  cloth and stitched seams. The skirt hangs from the hips and follows the legs, so it stays in one piece when you run,
+  crouch or sit. New icon.
+- **New lab glasses.** Rounded safety spectacles shaped to the face: a curved frame, nose pads, hinges and
+  temples that reach the ears, with see-through tinted lenses. New icon.
+- **New clipboard.** A varnished board with a sprung steel clip, a pile of curling pages of lab notes and a pencil tucked under
+  the clip. New icon. It is now held up in front of you to read, instead of hanging from the fist.
+- **Photo mode: `me hair <item or none>` and `me beard <item or none>`** change your look for the picture; leaving photo mode
+  puts your own back. Close-ups work too: the game no longer hides you when the scripted camera comes within 2 m, and
+  `me face` really turns you to the camera.
+- **Photo mode: softer light.** The sun no longer burns white cloth and paper out: on the stage it is a studio light from the
+  camera's side, without the glow. `sun <0..1>` sets it; `sun 1` is the game's own.
+- **Photo mode: `me clipboard show`** turns the page to the camera.
+- **Photo mode: `cutout <file> [pixels]`** saves the subject alone on a transparent background, for icons.
+- **Player 1 can check a real Player 2 on a dedicated server.** `peerAnim`, `emote`, `pvp`, `health` and `peerConnected` take
+  `player2` and read her character as it arrived in Player 1's game, so a mod that forgets to sync a pose fails the test.
+  `player1` / `player2` also work as the target of `attack`, `teleport`, `lookAt` and the like. New example:
+  `DrakesTestLab-Player2/05-player2-seen-by-player1`.
+- **One real player is enough on a dedicated server.** `peerJoin` and the other `peer...` steps now work there: the server mod
+  connects Bjornita, so the server and every mod on it see two players. When no real Player 2 is connected, she also stands in
+  for `"on": "player2"` steps she can do (chat, PvP, attack, teleport); a test that needs a second game is still skipped, naming
+  the step. `[Connect] Player2` = `Auto` / `Real` / `Virtual`. Needs the DrakesTestLabServer that goes with this version.
+- **The reset between tests covers a real Player 2**: her pose, PvP, items and rules no longer leak into the next test.
+- **Tests that need a real Player 2 are skipped with the reason** when none is connected, instead of failing.
+- **`CreaturesHostile` works by itself.** Creatures targeted you but never attacked until `testlab.hostile` was run as well, and
+  the reset between tests switched them off again. The setting is now the only switch, and a suite's `configOverrides` are put
+  back after every reset. With the setting on, the start temple beside the arena no longer makes creatures walk off (local test world only).
+- **Clear start and stop of a test.** A label shows the running test, its number, the seconds and the current step, and says when
+  it ended (passed, failed with the reason, or skipped) and when all tests are done. The log has `===== TEST START` / `===== TEST END`.
+- **The reset between tests stops auto-run**, which used to carry on into the next test.
+- **A settings file that changes during a run** is read when the run ends. Reading it mid-run switched a test's own settings off.
+- **Text boxes grow** with what you type instead of scrolling one line, and the lab bar and labels grow with their text.
+- **`attack` waits for your character to be ready** (`"retry"`, 2 s) instead of failing when the last swing is still finishing.
+
 ## 0.8.4
 
 - **Photo mode (F9 > Photo).** For README pictures of gear, NPCs and players: one button puts you on a wooden stage high in

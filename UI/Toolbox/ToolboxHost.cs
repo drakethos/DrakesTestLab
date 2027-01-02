@@ -103,7 +103,7 @@ internal sealed class ToolboxHost : MonoBehaviour
         if (Photo.PhotoMode.UiHidden)
             return;
         var cfg = TestLabConfig.Instance;
-        if (!IsOpen && !Photo.PhotoMode.On && !cfg.ShowOverlay.Value && !CraftHelper.ShouldShow() && !Automation.UiPicker.Active && !Automation.TestRunner.Running && !Combat.CombatRunner.Running && !Automation.Recorder.Recording)
+        if (!IsOpen && !Photo.PhotoMode.On && !cfg.ShowOverlay.Value && !CraftHelper.ShouldShow() && !Automation.UiPicker.Active && !Automation.TestBanner.Visible && !Combat.CombatRunner.Running && !Automation.Recorder.Recording)
             return;
 
         Ui.UseGamePointer();
@@ -117,24 +117,20 @@ internal sealed class ToolboxHost : MonoBehaviour
         if (CraftHelper.ShouldShow())
             CraftHelper.Draw(s);
 
-        if (Automation.TestRunner.Running && !IsOpen && !LabBar.Visible && Time.frameCount > Automation.TestRunner.CleanShotUntilFrame)
-        {
-            var keys = $"{cfg.StopTestsKey.Value} stop" + (Automation.TestRunner.StepMode ? $" / {cfg.NextStepKey.Value} next step" : "");
-            GUI.Box(new Rect(Screen.width / s / 2f - 330f, 30f, 660f, 44f), GUIContent.none);
-            GUI.Label(new Rect(Screen.width / s / 2f - 322f, 33f, 644f, 40f),
-                "<color=#f0b45a><b>Testing</b></color> " + Automation.TestRunner.Status + "  <color=#999999>(" + keys + ")</color>");
-        }
+        // the banners stack from the top, each as tall as its text needs
+        var bannerY = 30f;
+        if (Automation.TestBanner.Visible && !IsOpen && !LabBar.Visible && Time.frameCount > Automation.TestRunner.CleanShotUntilFrame)
+            bannerY += Banner(s, bannerY, Automation.TestBanner.Lines()) + 6f;
 
         // combat testing: its own banner, red and one row lower, so it is never mistaken for a test run
         if (Combat.CombatRunner.Running && !IsOpen && Time.frameCount > Automation.TestRunner.CleanShotUntilFrame)
         {
             var live = Combat.CombatRunner.LiveLine;
-            GUI.Box(new Rect(Screen.width / s / 2f - 330f, 80f, 660f, live.Length > 0 || Combat.CombatRunner.Tally.Length > 0 ? 66f : 44f), GUIContent.none);
-            GUI.Label(new Rect(Screen.width / s / 2f - 322f, 83f, 644f, 24f),
-                "<color=#e2604a><b>COMBAT LAB</b></color> " + Combat.CombatRunner.Status + "  <color=#999999>(" + cfg.StopTestsKey.Value + " stop)</color>");
             var tally = Combat.CombatRunner.Tally;
+            var lines = "<color=#e2604a><b>COMBAT LAB</b></color> " + Combat.CombatRunner.Status + "  <color=#999999>(" + cfg.StopTestsKey.Value + " stop)</color>";
             if (live.Length > 0 || tally.Length > 0)
-                GUI.Label(new Rect(Screen.width / s / 2f - 322f, 108f, 644f, 24f), "<color=#e8e6e1>" + live + "</color>" + (tally.Length > 0 ? "   <color=#999999>" + tally + "</color>" : ""));
+                lines += "\n<color=#e8e6e1>" + live + "</color>" + (tally.Length > 0 ? "   <color=#999999>" + tally + "</color>" : "");
+            Banner(s, Mathf.Max(bannerY, 80f), lines);
         }
 
         Automation.UiPicker.DrawOverlay();
@@ -158,6 +154,22 @@ internal sealed class ToolboxHost : MonoBehaviour
 
         GUI.matrix = oldMatrix;
         GUI.skin = oldSkin;
+    }
+
+    /// <summary>A box at the top centre that grows with its text (more rows as needed). Returns its height.</summary>
+    private static float Banner(float scale, float y, string text)
+    {
+        var width = Mathf.Min(660f, Screen.width / scale - 20f);
+        var content = new GUIContent(text);
+        var height = GUI.skin.label.CalcHeight(content, width - 16f) + 8f;
+        var x = Screen.width / scale / 2f - width / 2f;
+        // nearly solid behind the text: it has to be readable over a bright sky
+        var old = GUI.color;
+        GUI.color = new Color(0.04f, 0.05f, 0.06f, 0.88f);
+        GUI.DrawTexture(new Rect(x, y, width, height), Texture2D.whiteTexture);
+        GUI.color = old;
+        GUI.Label(new Rect(x + 8f, y + 4f, width - 16f, height - 8f), content);
+        return height;
     }
 
     private void DrawWindow(int id)

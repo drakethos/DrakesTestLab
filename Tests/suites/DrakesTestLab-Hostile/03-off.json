@@ -1,0 +1,32 @@
+{
+  "name": "HO-03 off: they leave me alone",
+  "timeout": 90,
+  "steps": [
+    {
+      "do": "setConfig",
+      "guid": "com.drakemods.testlab",
+      "section": "TestControls",
+      "key": "CreaturesHostile",
+      "value": "false"
+    },
+    {
+      "do": "clearInventory"
+    },
+    {
+      "do": "spawn",
+      "prefab": "Greydwarf",
+      "count": 2,
+      "dz": 4
+    },
+    {
+      "do": "wait",
+      "seconds": 14
+    },
+    {
+      "do": "check",
+      "check": "health",
+      "who": "me",
+      "hurt": false
+    }
+  ]
+}

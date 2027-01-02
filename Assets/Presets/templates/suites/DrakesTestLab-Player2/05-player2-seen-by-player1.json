@@ -1,0 +1,22 @@
+// What Player 1 sees of the real Player 2: "peerAnim", "emote", "pvp" and "health" read her character in Player 1's own
+// game, after it came over the network. A mod that forgets to sync a pose fails here.
+{
+  "name": "05-player2-seen-by-player1",
+  "description": "Player 2 stands next to Player 1, sits and turns PvP on; Player 1 sees all of it on its own screen.",
+  "steps": [
+    { "do": "ping", "on": "player2", "connectTimeout": 120 },
+    // this suite switches the reset between tests off, so ask for Player 2's here
+    { "do": "reset", "on": "player2" },
+    { "do": "teleport", "on": "player2", "to": "player1", "distance": 2 },
+    { "do": "wait", "seconds": 3 },
+    { "do": "check", "check": "peerConnected", "peer": "player2", "label": "Player 2 is loaded here" },
+    { "do": "check", "check": "pvp", "who": "player2", "expect": false, "label": "the reset left PvP off" },
+    { "do": "pvp", "on": "player2" },
+    { "do": "chat", "on": "player2", "text": "/sit" },
+    { "do": "wait", "seconds": 3 },
+    { "do": "check", "check": "pvp", "who": "player2", "label": "Player 1 sees her PvP on" },
+    { "do": "check", "check": "emote", "who": "player2", "expect": "sit", "label": "Player 1 sees the emote" },
+    { "do": "check", "check": "peerAnim", "peer": "player2", "param": "emote_sit", "label": "Player 1 sees her sit down" },
+    { "do": "screenshot", "name": "player2-sits" }
+  ]
+}

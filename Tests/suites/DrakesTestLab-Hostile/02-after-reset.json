@@ -1,0 +1,32 @@
+{
+  "name": "HO-02 and it still does after the reset between tests",
+  "timeout": 90,
+  "steps": [
+    {
+      "do": "clearInventory"
+    },
+    {
+      "do": "teleport",
+      "dx": 0.01,
+      "dz": 0,
+      "yaw": 0
+    },
+    {
+      "do": "spawn",
+      "prefab": "Greydwarf",
+      "count": 2,
+      "dz": 5,
+      "as": "foe"
+    },
+    {
+      "do": "wait",
+      "until": {
+        "check": "health",
+        "who": "me",
+        "hurt": true
+      },
+      "timeout": 45,
+      "label": "a greydwarf hits me"
+    }
+  ]
+}

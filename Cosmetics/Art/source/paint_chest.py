@@ -1,16 +1,16 @@
 # Paints the lab coat's body texture (_ChestTex) straight from the player body's own UV layout.
 # Valheim draws _ChestTex over the body in the body mesh's UV space, so we rasterize the real body triangles:
 # torso + arms down to the wrist get linen (with a cuff), hands / neck / head / legs stay transparent (skin shows).
-#   exec(open(r"C:\Modding\LabCoat\paint_chest.py").read())
-import bpy, os, numpy as np
+#   blender-5.3 -b LabCoat.blend -P paint_chest.py -- --out <Cosmetics/Art>
+import bpy, os, sys, numpy as np
 from mathutils import Vector
 
-ART = r'C:\Modding\Vahleim\Mod\DrakesWorkshop\DrakesTestLab\Cosmetics\Art'
-TEX = r'C:\Modding\LabCoat\textures'
+argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+ART = os.path.abspath(argv[argv.index("--out") + 1] if "--out" in argv else os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 SIZE = 512
 NECK_Z = 1.64      # above: neck/head (the collar covers the join)
-WRIST_X = 0.545    # |x| beyond: hands (A-pose)
-CUFF_X = 0.50      # cuff band from here to the wrist
+WRIST_X = 0.505    # |x| beyond: bare skin; the coat has its own sleeves, this only lines them (stops short of the cuff)
+CUFF_X = 0.485
 HIP_Z = 0.98       # below: legs
 ARM_X = 0.24
 
@@ -83,7 +83,7 @@ def linen_height(h, w, period, seed):
     return hg
 
 
-BASE = np.array(bpy.context.scene.get("labcoat_body_base", (0.80, 0.80, 0.78)), np.float32)
+BASE = np.array(bpy.context.scene.get("labcoat_body_base", (0.60, 0.59, 0.56)), np.float32)
 hg = linen_height(H, W, 3, 11)
 fold = 1 + 0.03 * smooth_noise(H, W, 24, 14) + 0.012 * smooth_noise(H, W, 8, 15)
 shade = 0.94 + 0.06 * (hg / hg.max())
@@ -97,7 +97,7 @@ for lo, hi in ((CUFF_X, CUFF_X + 0.006), (WRIST_X - 0.008, WRIST_X - 0.002)):
 col[keep & (ax > ARM_X - 0.004) & (ax < ARM_X + 0.004) & (z > 1.35), :3] *= 0.86
 # blue undershirt: the torso under the coat (it shows in the V and at the neck); a ribbed crew collar on top
 SHIRT_TOP = 1.615
-SHIRT_BLUE = np.array(bpy.context.scene.get("labcoat_shirt_blue", (0.16, 0.30, 0.55)), np.float32)
+SHIRT_BLUE = np.array(bpy.context.scene.get("labcoat_shirt_blue", (0.17, 0.27, 0.42)), np.float32)
 torso = covered & (ax < ARM_X) & (z <= NECK_Z)
 knit = 0.93 + 0.07 * (0.5 + 0.5 * np.sin(2 * np.pi * np.arange(W) / 2.5))[None, :]
 col[torso, :3] = (SHIRT_BLUE[None, None, :] * (fold * knit)[..., None])[torso]
@@ -131,30 +131,14 @@ def normal_map(h_, strength):
 
 def save(arr, base, artname):
     h, w = arr.shape[:2]; nm = "out_" + base
-    im = bpy.data.images.get(nm) or bpy.data.images.new(nm, w, h, alpha=True)
-    if tuple(im.size) != (w, h): im.scale(w, h)
+    if bpy.data.images.get(nm): bpy.data.images.remove(bpy.data.images[nm])
+    im = bpy.data.images.new(nm, w, h, alpha=True)
     im.pixels = np.clip(arr, 0, 1).astype(np.float32).ravel().tolist(); im.file_format = 'PNG'
-    for p in (os.path.join(TEX, base + '.png'), os.path.join(ART, artname)):
-        im.filepath_raw = p; im.save()
+    im.filepath_raw = os.path.join(ART, artname); im.save()
     return im
 
 
 chest_img = save(col, "LabCoat_ChestTex", "chest.png")
 save(normal_map(hg, 0.15), "LabCoat_ChestBump", "chest_n.png")
 
-# preview: the body in Blender with the chest texture over its skin, the way Valheim layers it
-mat = bpy.data.materials.get("BodyPreview") or bpy.data.materials.new("BodyPreview"); mat.use_nodes = True
-nt = mat.node_tree; nt.nodes.clear()
-out = nt.nodes.new("ShaderNodeOutputMaterial"); bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-skin_src = body.data.materials[0]
-skin_img = next((n.image for n in skin_src.node_tree.nodes if n.type == 'TEX_IMAGE'), None) if skin_src and skin_src.use_nodes else None
-t_skin = nt.nodes.new("ShaderNodeTexImage"); t_skin.image = skin_img
-t_chest = nt.nodes.new("ShaderNodeTexImage"); t_chest.image = chest_img
-mix = nt.nodes.new("ShaderNodeMix"); mix.data_type = 'RGBA'
-nt.links.new(t_chest.outputs["Alpha"], mix.inputs[0])
-nt.links.new(t_skin.outputs["Color"], mix.inputs[6]); nt.links.new(t_chest.outputs["Color"], mix.inputs[7])
-nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"]); nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
-if len(body.data.materials) and body.data.materials[0].name != "BodyPreview":
-    bpy.context.scene["labcoat_body_original_mat"] = body.data.materials[0].name
-body.data.materials[0] = mat
 print("chest painted", int(keep.sum()), "texels")

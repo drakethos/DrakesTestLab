@@ -258,6 +258,8 @@
     <Compile Include="Automation\Steps.cs" />
 
     <Compile Include="Automation\VirtualPeers.cs" />
+    <Compile Include="Automation\LoopSocket.cs" />
+    <Compile Include="Automation\ServerPeers.cs" />
 
     <Compile Include="Automation\PeerSteps.cs" />
     <Compile Include="Automation\PeerPose.cs" />
@@ -287,6 +289,7 @@
     <Compile Include="Automation\Asserts.cs" />
 
     <Compile Include="Automation\TestRunner.cs" />
+    <Compile Include="Automation\TestBanner.cs" />
 
     <Compile Include="UI\Toolbox\TestsTab.cs" />
 
@@ -316,6 +319,7 @@
     <Compile Include="UI\Toolbox\WorldTab.cs" />
     <Compile Include="UI\Toolbox\PhotoTab.cs" />
     <Compile Include="Photo\PhotoMode.cs" />
+    <Compile Include="Photo\PhotoLight.cs" />
     <Compile Include="Photo\PhotoStage.cs" />
     <Compile Include="Photo\PhotoCommand.cs" />
 
@@ -356,6 +360,7 @@
     <Compile Include="Gear\GearArt.cs" />
     <Compile Include="Gear\GearMeshes.cs" />
     <Compile Include="Gear\LabGear.cs" />
+    <Compile Include="Gear\ClipboardHold.cs" />
     <Compile Include="Gear\Readout.cs" />
     <Compile Include="Gear\ObjectEditor.cs" />
     <Compile Include="Gear\Clipboard.cs" />
@@ -365,6 +370,8 @@
     <Compile Include="Patches\TerrainLimitPatches.cs" />
     <EmbeddedResource Include="Gear\Art\gear_atlas.png"><LogicalName>Gear/gear_atlas.png</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="Gear\Art\clipboard_icon.png"><LogicalName>Gear/clipboard_icon.png</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="Gear\Art\clipboard.json"><LogicalName>Gear/clipboard.json</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="Gear\Art\glasses.json"><LogicalName>Gear/glasses.json</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="Gear\Art\glasses_icon.png"><LogicalName>Gear/glasses_icon.png</LogicalName></EmbeddedResource>
 
     <Compile Include="Util\GameRefs.cs" />

@@ -234,10 +234,9 @@ internal static class PeerPose
     /// "param": an animator parameter with "expect" (bool / number); "state": a state name on any layer (or "layer");
     /// "clip": text the name of a playing clip contains. "expect": false inverts state/clip.
     /// </summary>
-    public static (bool, string) Check(VirtualPeer vp, Dictionary<string, object?> a)
+    public static (bool, string) Check(string who, GameObject go, Dictionary<string, object?> a)
     {
-        var go = vp.Puppet ?? throw new StepFailed($"{vp.Name}'s character is not in the world");
-        var anim = go.GetComponentInChildren<Animator>() ?? throw new StepFailed($"{vp.Name}'s character has no Animator");
+        var anim = go.GetComponentInChildren<Animator>() ?? throw new StepFailed($"{who}'s character has no Animator");
         var layers = a.Has("layer") ? new[] { (int)a.Num("layer") } : Enumerable.Range(0, anim.layerCount).ToArray();
         var clips = layers.SelectMany(l => anim.GetCurrentAnimatorClipInfo(l).Select(c => c.clip != null ? c.clip.name : "")).Where(n => n.Length > 0).Distinct().ToList();
         var playing = clips.Count > 0 ? "playing " + string.Join(", ", clips) : "no clip playing";
@@ -245,7 +244,7 @@ internal static class PeerPose
         var param = a.Str("param");
         if (param.Length > 0)
         {
-            var p = anim.parameters.FirstOrDefault(x => x.name == param) ?? throw new StepFailed($"{vp.Name}'s animator has no parameter '{param}'");
+            var p = anim.parameters.FirstOrDefault(x => x.name == param) ?? throw new StepFailed($"{who}'s animator has no parameter '{param}'");
             switch (p.type)
             {
                 case AnimatorControllerParameterType.Bool:

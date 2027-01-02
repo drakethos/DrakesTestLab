@@ -32,8 +32,6 @@ internal static class TestControlsApplier
             GameRefs.SetDebugMode(cfg.AutoEnableDebugMode.Value);
             _debugEnabled = cfg.AutoEnableDebugMode.Value;
         }
-
-        CreatureHostilityState.Enabled = !cfg.CreaturesHostile.Value;
     }
 
     public static void ToggleDevCommands()
@@ -52,7 +50,6 @@ internal static class TestControlsApplier
         cfg.CreaturesHostile.Value = !cfg.CreaturesHostile.Value;
         if (cfg.PanelWritesConfig.Value)
             cfg.CreaturesHostile.ConfigFile.Save();
-        CreatureHostilityState.Enabled = !cfg.CreaturesHostile.Value;
     }
 
     private static bool IsLocalHost()
@@ -61,7 +58,14 @@ internal static class TestControlsApplier
     }
 }
 
+/// <summary>
+/// Are creatures kept calm right now? Read straight from [TestControls] CreaturesHostile, so the setting works however it is
+/// changed (the lab window, testlab.hostile, a suite's config override, a setConfig step, the .cfg file).
+/// </summary>
 internal static class CreatureHostilityState
 {
-    public static bool Enabled;
+    /// <summary>A Combat Lab fight is on: creatures fight whatever the setting says.</summary>
+    public static bool CombatRun;
+
+    public static bool Enabled => !CombatRun && TestLabConfig.Instance != null && !TestLabConfig.Instance.CreaturesHostile.Value;
 }

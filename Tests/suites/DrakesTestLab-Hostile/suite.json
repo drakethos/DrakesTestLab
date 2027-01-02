@@ -1,0 +1,12 @@
+{
+  "name": "DrakesTestLab-Hostile",
+  "description": "[TestControls] CreaturesHostile alone decides whether creatures fight.",
+  "configOverrides": [
+    {
+      "guid": "com.drakemods.testlab",
+      "section": "TestControls",
+      "key": "CreaturesHostile",
+      "value": "true"
+    }
+  ]
+}

@@ -112,6 +112,14 @@ internal static class Targets
             return null;
         if (ctx.Tags.TryGetValue(target, out var tagged) && tagged != null)
             return tagged;
+        if (target.Equals("me", StringComparison.OrdinalIgnoreCase))
+            return Player.m_localPlayer != null ? Player.m_localPlayer.gameObject : null;
+        // one real player on a server: the virtual player is "player2"
+        if (ServerPeers.StandIn is { } standIn && target.Equals(RemotePeers.Player2, StringComparison.OrdinalIgnoreCase))
+            return standIn.Puppet != null ? standIn.Puppet.gameObject : null;
+        // the other real player on a dedicated server: "player2" (or "player1" on Player 2's game)
+        if (RemotePeers.IsOtherRole(target))
+            return RemotePeers.OtherPlayer(target)?.gameObject;
 
         var player = Player.m_localPlayer;
         var origin = around ?? ctx.AroundHint ?? (player != null ? player.transform.position : Vector3.zero);

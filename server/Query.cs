@@ -236,7 +236,7 @@ internal static class RpcLog
     }
 
     // the game's own string hash (so a name can be matched to the hash an RPC carries)
-    private static int StableHash(string str)
+    internal static int StableHash(string str)
     {
         var num = 5381;
         var num2 = num;

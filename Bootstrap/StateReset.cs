@@ -13,11 +13,14 @@ internal static class StateReset
     private static readonly System.Reflection.MethodInfo? StopEmoteMethod = HarmonyLib.AccessTools.Method(typeof(Player), "StopEmote");
     private static readonly System.Reflection.MethodInfo? SetCrouchMethod = HarmonyLib.AccessTools.Method(typeof(Player), "SetCrouch");
 
-    /// <summary>Stands the player up: ends an emote (Player.StopEmote, protected) and a crouch.</summary>
+    private static readonly System.Reflection.FieldInfo? AutoRunField = HarmonyLib.AccessTools.Field(typeof(Player), "m_autoRun");
+
+    /// <summary>Stands the player up and still: ends auto-run, an emote (Player.StopEmote, protected) and a crouch.</summary>
     private static void StopPose(Player player)
     {
         try
         {
+            AutoRunField?.SetValue(player, false);
             StopEmoteMethod?.Invoke(player, null);
             SetCrouchMethod?.Invoke(player, new object[] { false });
         }

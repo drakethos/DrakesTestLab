@@ -633,12 +633,7 @@ internal static class TestRunner
                     continue;
                 }
 
-                foreach (var o in suite.ConfigOverrides)
-                {
-                    var err = ModEnvironment.Set(o.Guid, o.Section, o.Key, o.Value);
-                    if (err.Length > 0)
-                        TestLabPlugin.Log?.LogWarning($"Suite '{suite.Name}': {err}");
-                }
+                ApplyOverrides(suite);
 
                 foreach (var test in tests)
                 {
@@ -696,6 +691,7 @@ internal static class TestRunner
         Running = false;
         Status = StopRequested ? "Stopped. " + LastSummary : "Done. " + LastSummary;
         TestLabPlugin.Log?.LogInfo("Automation: " + Status);
+        TestBanner.RunEnded(StopRequested, LastSummary);
 
         if (unattended && (_quitOverride ?? TestLabConfig.Instance.QuitWhenDone.Value))
         {
@@ -782,6 +778,16 @@ internal static class TestRunner
         Record(r);
     }
 
+    private static void ApplyOverrides(SuiteDef suite)
+    {
+        foreach (var o in suite.ConfigOverrides)
+        {
+            var err = ModEnvironment.Set(o.Guid, o.Section, o.Key, o.Value);
+            if (err.Length > 0)
+                TestLabPlugin.Log?.LogWarning($"Suite '{suite.Name}': {err}");
+        }
+    }
+
     private static IEnumerator RunOne(SuiteDef suite, TestDef test, bool unattended)
     {
         _stage = "starting";
@@ -790,6 +796,32 @@ internal static class TestRunner
         result.Iterations = Repeat?.Total ?? 1;
         Latest[Key(suite.Name, test.Name)] = result;
         _current = result;
+        TestBanner.Started(suite.Name, test.Name, LastRun.Count + 1, _planned.Count);
+        // a test for a real Player 2 waits for it here, on no test's clock, and is skipped when there is none
+        var needsPlayer2 = RemotePeers.NeedsPlayer2(suite, test);
+        if (needsPlayer2 && !test.ExpectFailure)
+        {
+            _stage = "waiting for Player 2";
+            Status = $"{IterTag}{suite.Name} / {test.Name}: waiting for Player 2";
+            result.StartedAt = DateTime.Now;
+            string? missing = null;
+            var probe = new RunContext { Suite = suite, Test = test, Result = result, StartedAt = DateTime.Now, Deadline = float.MaxValue, Unattended = unattended };
+            var waiting = RemotePeers.WaitForPlayer2(suite, test, probe, why => missing = why);
+            while (waiting.MoveNext())
+                yield return waiting.Current;
+            if (missing != null)
+            {
+                result.Status = TestStatus.Skipped;
+                result.Reason = missing;
+                result.EndedAt = DateTime.Now;
+                Record(result);
+                TestLabPlugin.Log?.LogInfo($"Test {suite.Name}/{test.Name}: {result.Status} - {result.Reason}");
+                yield break;
+            }
+
+            _stage = "starting";
+        }
+
         var timeout = test.TimeoutSeconds > 0 ? test.TimeoutSeconds : TestLabConfig.Instance.TestTimeout.Value;
         var ctx = new RunContext
         {
@@ -816,7 +848,16 @@ internal static class TestRunner
         if (suite.ResetBetweenTests)
         {
             StateReset.Run();
+            // the reset also puts lab settings back (calm creatures): the suite's own overrides win over that, in every test
+            ApplyOverrides(suite);
             yield return null;
+            // Player 2 keeps its own pose, PvP, items and rules: they go too, or they reach into this test
+            if (RemotePeers.OnServer && (needsPlayer2 || RemotePeers.Player2Used))
+            {
+                var other = RemotePeers.ResetPlayer2(ctx);
+                while (other.MoveNext())
+                    yield return other.Current;
+            }
         }
 
         // settings a setup changes (case "configs") last only for this test, like setConfig
@@ -983,6 +1024,7 @@ internal static class TestRunner
         }
 
         LastRun.Add(r);
+        TestBanner.Ended(r);
         Latest[Key(r.Suite, r.Test)] = r;
         if (r == _current)
             _current = null;

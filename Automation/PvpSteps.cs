@@ -65,8 +65,17 @@ internal static class PvpSteps
         var character = target.GetComponent<Character>();
         // a frame for the turn to settle before the swing
         yield return null;
-        if (!me.StartAttack(character, step.Bool("secondary")))
+        // a stagger from the hit before, or an equip still going on, refuses the swing for a moment: keep pressing, like a player
+        var press = Time.realtimeSinceStartup + step.Num("retry", 2f);
+        while (!me.StartAttack(character, step.Bool("secondary")))
+        {
+            if (Time.realtimeSinceStartup < press && !ctx.TimedOut)
+            {
+                yield return null;
+                continue;
+            }
             throw new StepFailed("attack: the game refused to start the attack (busy, no stamina, or the weapon has no such attack)");
+        }
         ctx.Log($"  you attack {Readout(target)} with {me.GetCurrentWeapon()?.m_shared.m_name}");
         // "finish": false returns mid-swing (after "wait" seconds), so a check can catch the animation while it plays
         if (!step.Bool("finish", true))
@@ -210,9 +219,7 @@ internal static class PvpSteps
     {
         if (who.Length == 0 || who.Equals("me", StringComparison.OrdinalIgnoreCase))
             return Me;
-        var vp = VirtualPeers.Find(who) ?? throw new StepFailed($"no virtual player '{who}'");
-        var go = vp.Puppet ?? throw new StepFailed($"{vp.Name}'s character is not in the world");
-        return go.GetComponent<Character>();
+        return PeerSteps.CharacterOf(who).GetComponent<Character>();
     }
 
     public static (bool, string) PvpCheck(Dictionary<string, object?> a)
@@ -234,7 +241,8 @@ internal static class PvpSteps
         var detail = $"{(who.Length == 0 ? "you" : who)}: {hp:0.#}/{max:0.#} HP";
         if (a.Has("downed"))
         {
-            var vp = VirtualPeers.Find(who) ?? throw new StepFailed("\"downed\" is for a virtual player");
+            if (VirtualPeers.Find(who) is not { } vp)
+                return (c.IsDead() == a.Bool("downed"), detail + (c.IsDead() ? " (dead)" : ""));
             return (vp.Downed == a.Bool("downed"), detail + (vp.Downed ? " (downed)" : ""));
         }
         if (a.Has("hurt"))
@@ -264,6 +272,8 @@ internal static class PvpSteps_PuppetDeath_Patch
             TestLabPlugin.Log?.LogInfo($"Virtual player {vp.Name} was killed (recorded, not played out: her death would run on this game).");
             return false;
         }
-        return true;
+        // she has just left, and for a moment this game owns her character: it must not die here either
+        var view = __instance.GetComponent<ZNetView>();
+        return view == null || !view.IsValid() || !VirtualPeers.IsVirtualUid(view.GetZDO().m_uid.UserID);
     }
 }

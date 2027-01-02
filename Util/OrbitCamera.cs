@@ -74,6 +74,17 @@ internal static class OrbitCamera
         camera.rotation = rotation;
     }
 
+    /// <summary>The game hides your character while the camera is within 2 m of it: here it is the subject, so close-ups keep it.</summary>
+    [HarmonyPatch(typeof(Character), "SetVisible")]
+    private static class Character_SetVisible_Patch
+    {
+        private static void Prefix(Character __instance, ref bool __0)
+        {
+            if (_on && __instance == Player.m_localPlayer)
+                __0 = true;
+        }
+    }
+
     [HarmonyPatch(typeof(GameCamera), "LateUpdate")]
     private static class GameCamera_LateUpdate_Patch
     {

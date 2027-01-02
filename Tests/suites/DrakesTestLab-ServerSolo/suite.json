@@ -1,0 +1,4 @@
+{
+  "name": "DrakesTestLab-ServerSolo",
+  "description": "One real player on a dedicated server with Bjornita connected by the server mod. Runs in the local world with DrakesTestLabServer beside the lab ([Dev] RunOnHost = true in its config), so both halves are real but there is no network between them."
+}

@@ -55,6 +55,7 @@ internal static class LabGear
     private static Transform? _playerRoot;
     private static Transform? _rightHand;
     private static Transform? _head;
+    private static Matrix4x4? _rootToHead; // player space -> the head bone's own space, in the pose the body mesh was modelled in
     private static Transform? _headBone;   // the bone VisEquipment.AttachArmor parents "attach_Head" to (FindChild(Visual, "Head"))
     private static Transform? _eye;
     private static Bounds? _hammerBounds;
@@ -313,11 +314,11 @@ internal static class LabGear
         foreach (var tex in new[] { "_BumpMap", "_MetallicGlossMap", "_EmissionMap", "_EmissiveTex", "_MetalTex" })
             if (m.HasProperty(tex))
                 m.SetTexture(tex, null);
-        foreach (var (name, value) in new[] { ("_Glossiness", 0.2f), ("_Metallic", 0f), ("_MetalGloss", 0.2f), ("_UseGlossmap", 0f), ("_EmissionColor", 0f) })
+        foreach (var (name, value) in new[] { ("_Glossiness", 0.06f), ("_Metallic", 0f), ("_MetalGloss", 0.06f), ("_UseGlossmap", 0f), ("_EmissionColor", 0f) })
             if (m.HasProperty(name))
                 m.SetFloat(name, value);
         if (m.HasProperty("_Color"))
-            m.SetColor("_Color", Color.white);
+            m.SetColor("_Color", new Color(0.8f, 0.8f, 0.8f, 1f)); // white paper burns out in the sun at full white
         if (m.HasProperty("_EmissionColor"))
             m.SetColor("_EmissionColor", Color.black);
         // the creature shader multiplies its metal mask (white when the map is missing) by the weapon's steel-blue _MetalColor
@@ -332,14 +333,30 @@ internal static class LabGear
     }
 
     /// <summary>
-    /// The lenses: the frame material with emission turned back on (MakeMaterial zeroes it for everything else) so the
-    /// lenses catch the eye as a lit panel instead of reading as more dark frame. A cool cyan "readout" tint, since these
-    /// are the item that shows data, not plain sunglasses.
+    /// The lenses: see-through glass with a cool cyan tint, from the game's own transparent material (the crystal wall), so the
+    /// eyes show behind them. Without that material (not loaded yet, or renamed) they fall back to the frame's shader with a
+    /// little glow, as an opaque lit panel.
     /// </summary>
+    private const string SolidLens = "LabGear_lens_mat";
+
     private static Material MakeLensMaterial(Material? donor)
     {
+        var glass = GlassDonor();
+        if (glass != null)
+        {
+            var g = new Material(glass) { name = "LabGear_lens_glass" };
+            foreach (var tex in g.GetTexturePropertyNames())
+                g.SetTexture(tex, null);
+            if (g.HasProperty("_Color"))
+                g.SetColor("_Color", new Color(0.45f, 0.90f, 0.92f, 0.34f));
+            foreach (var (name, value) in new[] { ("_Glossiness", 0.9f), ("_Metallic", 0f) })
+                if (g.HasProperty(name))
+                    g.SetFloat(name, value);
+            TestLabPlugin.Log?.LogInfo($"Lab gear: lens glass from {glass.name} shader {glass.shader.name} queue {glass.renderQueue}.");
+            return g;
+        }
         var m = MakeMaterial(donor);
-        m.name = "LabGear_lens_mat";
+        m.name = SolidLens;
         var glow = new Color(0.25f, 0.95f, 0.9f);
         if (m.HasProperty("_EmissionColor"))
         {
@@ -349,6 +366,18 @@ internal static class LabGear
         if (m.HasProperty("_Color"))
             m.SetColor("_Color", Color.Lerp(Color.white, glow, 0.5f));
         return m;
+    }
+
+    private static Material? GlassDonor()
+    {
+        var wall = ZNetScene.instance != null ? ZNetScene.instance.GetPrefab("crystal_wall_1x1") : null;
+        if (wall == null)
+            return null;
+        foreach (var renderer in wall.GetComponentsInChildren<Renderer>(true))
+            foreach (var m in renderer.sharedMaterials)
+                if (m != null && m.renderQueue >= 2900 && m.HasProperty("_Color"))
+                    return m;
+        return null;
     }
 
     private static Bounds? LocalBounds(Transform space)
@@ -386,6 +415,7 @@ internal static class LabGear
         var mesh = GearMeshes.Clipboard();
         var (pos, rot) = ClipboardGrip();
         var model = AddModel(attach, "clipboard", mesh, pos, rot, ClipboardFit);
+        model.AddComponent<ClipboardHold>();
         model.SetActive(true);
         // the dropped item: the board lying face up
         AddDropModel(prefab, "model", mesh, new Vector3(0f, 0.02f, 0f), Quaternion.Euler(-90f, 0f, 0f), _material);
@@ -398,10 +428,12 @@ internal static class LabGear
         foreach (Transform child in prefab.transform)
             if (child.name == "attach_" + HeadJoint)
                 UnityEngine.Object.DestroyImmediate(child.gameObject);
+        // the items are first built in the main menu, before the game has the crystal wall the glass comes from
+        if (_lensMaterial != null && _lensMaterial.name == SolidLens && GlassDonor() != null)
+            _lensMaterial = MakeLensMaterial(_donorPiece);
         var attach = new GameObject("attach_" + HeadJoint);
         attach.transform.SetParent(prefab.transform, false);
-        var frameMesh = GearMeshes.GlassesFrame();
-        var lensMesh = GearMeshes.GlassesLens();
+        var (frameMesh, lensMesh) = GearMeshes.Glasses();
         var (pos, rot) = GlassesSeat();
         // two renderers so the lens can glow without the frame glowing with it
         AddModel(attach.transform, "glasses_frame", frameMesh, pos, rot, GlassesFit, _glassesMaterial).SetActive(true);
@@ -479,12 +511,25 @@ internal static class LabGear
         // are the rig's, not the player's: the seat is computed in that bone's own frame (GlassesSeat).
         var visual = player.transform.Find("Visual") ?? player.transform;
         _headBone = Utils.FindChild(visual, HeadJoint);
+        _rootToHead = HeadBind(player.transform, vis != null ? vis.m_bodyModel : null);
         if (_rightHand == null) _rightHand = FindChild(player.transform, "RightHand");
         if (_head == null)
         {
             _head = FindChild(player.transform, HeadJoint);
             TestLabPlugin.Log?.LogWarning($"Lab gear: VisEquipment.m_helmet is unset; falling back to a name search for '{HeadJoint}', which may not be the real head bone.");
         }
+    }
+
+    private static Matrix4x4? HeadBind(Transform root, SkinnedMeshRenderer? body)
+    {
+        if (body == null || body.sharedMesh == null)
+            return null;
+        var bones = body.bones;
+        var bind = body.sharedMesh.bindposes;
+        for (var i = 0; i < bones.Length && i < bind.Length; i++)
+            if (bones[i] != null && bones[i].name == HeadJoint)
+                return bind[i] * body.transform.worldToLocalMatrix * root.localToWorldMatrix;
+        return null;
     }
 
     private static Transform? FindChild(Transform t, string name)
@@ -515,21 +560,27 @@ internal static class LabGear
         var bone = _headBone;
         if (root == null || bone == null)
             return (new Vector3(0f, 0.06f, 0.09f), Quaternion.identity);
+        // The Player prefab's skeleton is not in the pose the face was modelled in (the head is tipped: the glasses ended up
+        // inside it, 2026-12-21), so go through the body mesh's bind pose: that maps the modelled face straight to the bone.
+        if (_rootToHead is { } map)
+        {
+            var up = map.MultiplyVector(Vector3.up);
+            var metre = up.magnitude; // bone units per metre; the attach object itself is kept at world scale
+            if (metre > 1e-5f)
+                return (map.MultiplyPoint3x4(GlassesOnFace) / metre, Quaternion.LookRotation(map.MultiplyVector(Vector3.forward), up));
+        }
         // the bone's rest orientation in player space, and the inverse that brings player axes into the bone's frame
         var boneRot = Quaternion.Inverse(root.rotation) * bone.rotation;
         var toBone = Quaternion.Inverse(boneRot);
         var bonePos = root.InverseTransformPoint(bone.position);
-        // on the nose: the eye line (Player.m_eye's height when there is one, else a head's height above the bone), centred,
-        // a little in front of the bone, which sits at the middle of the head
-        var eyeY = _eye != null ? root.InverseTransformPoint(_eye.position).y : bonePos.y + 0.1f;
-        if (eyeY < bonePos.y || eyeY > bonePos.y + 0.3f)
-            eyeY = bonePos.y + 0.1f; // m_eye is the camera point on some rigs: keep the glasses on the head
-        var seat = new Vector3(0f, eyeY + GlassesLift, bonePos.z + GlassesForward);
-        return (toBone * (seat - bonePos), toBone);
+        return (toBone * (GlassesOnFace - bonePos), toBone);
     }
 
-    /// <summary>How far in front of the head bone and above the eye line the glasses sit (metres, player space).</summary>
-    private const float GlassesForward = 0.115f, GlassesLift = 0.005f;
+    /// <summary>
+    /// Where the middle of the frame sits on the Player prefab in its rest pose (metres, player space): in front of the eyes,
+    /// on the bridge of the nose. Measured on the body mesh the glasses were modelled on (see Gear/Art/build_glasses.py).
+    /// </summary>
+    private static readonly Vector3 GlassesOnFace = new(0f, 1.787f, 0.160f);
 
     /// <summary>
     /// Default grip of the clipboard in right-hand space. Verified in game (orbit screenshots + a rotation sweep, 2026-11-11):
@@ -755,16 +806,17 @@ internal static class LabGear
         // the lens's local +Z is its "out of the frame, toward whoever's looking at it" normal, so it must face back
         // toward the player/camera, not the same way the player faces
         var rot = Quaternion.LookRotation(-player.transform.forward, Vector3.up);
+        var (frameMesh, lensMesh) = GearMeshes.Glasses();
         var frame = new GameObject("GlassesProbe_frame");
         frame.transform.position = origin;
         frame.transform.rotation = rot;
-        frame.AddComponent<MeshFilter>().sharedMesh = GearMeshes.GlassesFrame();
+        frame.AddComponent<MeshFilter>().sharedMesh = frameMesh;
         frame.AddComponent<MeshRenderer>().sharedMaterial = _glassesMaterial;
         _probes.Add(frame);
         var lens = new GameObject("GlassesProbe_lens");
         lens.transform.position = origin;
         lens.transform.rotation = rot;
-        lens.AddComponent<MeshFilter>().sharedMesh = GearMeshes.GlassesLens();
+        lens.AddComponent<MeshFilter>().sharedMesh = lensMesh;
         lens.AddComponent<MeshRenderer>().sharedMaterial = _lensMaterial;
         _probes.Add(lens);
         return $"{_probes.Count} probes at {origin:F2}";

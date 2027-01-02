@@ -1,0 +1,872 @@
+{
+  "name": "LC-03 portrait of the lab kit in photo mode",
+  "description": "Pictures go to config/DrakesTestLab/photos/suite.",
+  "timeout": 300,
+  "steps": [
+    {
+      "do": "clearInventory"
+    },
+    {
+      "do": "give",
+      "prefab": "Drake_LabCoat",
+      "equip": true
+    },
+    {
+      "do": "give",
+      "prefab": "Drake_LabGlasses",
+      "equip": true
+    },
+    {
+      "do": "give",
+      "prefab": "ArmorLeatherLegs",
+      "equip": true
+    },
+    {
+      "do": "give",
+      "prefab": "Drake_Clipboard",
+      "equip": true
+    },
+    {
+      "do": "wait",
+      "seconds": 1
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "on"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 1
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "me hair none"
+      }
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "me beard none"
+      }
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "me mark"
+      }
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "ui hide"
+      }
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "backdrop timber hall"
+      }
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "light late morning"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 1.5
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "camera 180 3 1.2 3"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.5
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "me face"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.8
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "camera 20 3.4 1.0 4"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.5
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/p-full 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.8
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "camera 15 1.7 1.45 3"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.5
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/p-bust 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.8
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "camera -25 1.7 1.45 3"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.5
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/p-bust-right 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.8
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "camera 0 0.8 1.74 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.5
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/p-face 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.8
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "camera 40 0.8 1.74 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.5
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/p-face-three 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.8
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "camera 85 0.8 1.74 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.5
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/p-face-side 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.8
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "camera 180 3.2 1.0 5"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.5
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/p-back 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.8
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "camera -50 1.1 0.95 5"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.5
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/p-hand 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.8
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "camera -15 1.1 0.95 5"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.5
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/p-hand-front 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.8
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "camera -15 2.3 1.35 3"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.3
+    },
+    {
+      "do": "chat",
+      "text": "/thumbsup"
+    },
+    {
+      "do": "wait",
+      "seconds": 0.35
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/e-thumbsup-1 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.35
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/e-thumbsup-2 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.35
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/e-thumbsup-3 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 2.2
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "camera -15 2.3 1.35 3"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.3
+    },
+    {
+      "do": "chat",
+      "text": "/point"
+    },
+    {
+      "do": "wait",
+      "seconds": 0.35
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/e-point-1 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.35
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/e-point-2 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.35
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/e-point-3 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 2.2
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "camera -15 2.3 1.35 3"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.3
+    },
+    {
+      "do": "chat",
+      "text": "/flex"
+    },
+    {
+      "do": "wait",
+      "seconds": 0.35
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/e-flex-1 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.35
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/e-flex-2 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.35
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/e-flex-3 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 2.2
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "camera -15 2.3 1.35 3"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.3
+    },
+    {
+      "do": "chat",
+      "text": "/challenge"
+    },
+    {
+      "do": "wait",
+      "seconds": 0.35
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/e-challenge-1 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.35
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/e-challenge-2 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.35
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/e-challenge-3 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 2.2
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "camera -15 2.3 1.35 3"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.3
+    },
+    {
+      "do": "chat",
+      "text": "/cheer"
+    },
+    {
+      "do": "wait",
+      "seconds": 0.35
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/e-cheer-1 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.35
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/e-cheer-2 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.35
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/e-cheer-3 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 2.2
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "camera -15 2.3 1.35 3"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.3
+    },
+    {
+      "do": "chat",
+      "text": "/laugh"
+    },
+    {
+      "do": "wait",
+      "seconds": 0.35
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/e-laugh-1 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.35
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/e-laugh-2 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.35
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/e-laugh-3 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 2.2
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "camera -15 2.3 1.35 3"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.3
+    },
+    {
+      "do": "chat",
+      "text": "/wave"
+    },
+    {
+      "do": "wait",
+      "seconds": 0.35
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/e-wave-1 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.35
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/e-wave-2 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.35
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/e-wave-3 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 2.2
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "camera -15 2.3 1.35 3"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.3
+    },
+    {
+      "do": "chat",
+      "text": "/shrug"
+    },
+    {
+      "do": "wait",
+      "seconds": 0.35
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/e-shrug-1 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.35
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/e-shrug-2 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.35
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/e-shrug-3 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 2.2
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "backdrop darkwood"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 1.5
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "camera -15 2.3 1.35 3"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.5
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/b-darkwood 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.8
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "backdrop stave church"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 1.5
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "camera -15 2.3 1.35 3"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.5
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/b-stave-church 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.8
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "backdrop log cabin"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 1.5
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "camera -15 2.3 1.35 3"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.5
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/b-log-cabin 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.8
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "me beard Beard5"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.6
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "camera -15 1.7 1.45 3"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.5
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "shot suite/p-beard 2"
+      }
+    },
+    {
+      "do": "wait",
+      "seconds": 0.8
+    },
+    {
+      "do": "hook",
+      "name": "photo",
+      "args": {
+        "command": "off"
+      }
+    }
+  ],
+  "asserts": [
+    {
+      "check": "noErrors",
+      "source": "DrakesTestLab"
+    }
+  ]
+}

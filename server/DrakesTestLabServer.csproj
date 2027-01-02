@@ -44,6 +44,11 @@
     </Reference>
   </ItemGroup>
 
+  <!-- the in-memory connection of virtual players, shared with the client lab -->
+  <ItemGroup>
+    <Compile Include="..\Automation\LoopSocket.cs" Link="LoopSocket.cs" />
+  </ItemGroup>
+
   <!-- Package layout in dist\<PackageName>\ (Thunderstore/Hexium layout; runtime files under plugins/ so Gale keeps the folders). -->
   <Target Name="StagePackage" AfterTargets="Build">
     <PropertyGroup>

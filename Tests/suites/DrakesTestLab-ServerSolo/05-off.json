@@ -1,0 +1,22 @@
+{
+  "name": "SS-05 back to the local world",
+  "timeout": 60,
+  "steps": [
+    {
+      "do": "hook",
+      "name": "testlab.serverLoop",
+      "args": {
+        "on": false
+      }
+    },
+    {
+      "do": "peerJoin",
+      "name": "Bjornita"
+    },
+    {
+      "do": "check",
+      "check": "peerConnected",
+      "name": "Bjornita"
+    }
+  ]
+}

@@ -11,6 +11,12 @@ It does two things:
 
 On a game client it logs one line and does nothing (it checks for the dedicated server).
 
+## Only one player?
+
+You can test alone. When no second client is connected, the server brings in **Bjornita**, a virtual Player 2: a second connected player with a character, but no game of her own. She joins, moves, chats, fights, wears gear and sends any RPC, and the server and its mods treat her like anyone else. What she cannot show is what happens *inside* a second game (its copy of a setting, its UI, your mod's code there): those tests are skipped with the reason and need a real second client.
+
+Start Player 1 as below and leave Player 2 out. `[Connect] Player2 = Virtual` on the client never waits for a second one; `Real` never uses Bjornita. `[Control] VirtualPlayers = false` on the server turns her off. Needs the matching DrakesTestLab on the client.
+
 ## Why a server half?
 
 The single-player lab already tests a lot, but some things only happen on a real server: who owns an object, which player's game answers a request, what the server refuses, what one player sees of another. A fake "virtual player" inside one game can imitate some of that, but not all of it. With a dedicated server and two real clients you test the real thing: the server decides, and each client sees only what a real client would.
@@ -119,6 +125,7 @@ CharacterDisplayName = Bjorn       ; use a different name, e.g. Bjornita, on Pla
 | --- | --- | --- |
 | `World.Mode` | `FreshEveryStart` | `FreshEveryStart`: a clean lab world on every start. `CreateIfMissing`: the lab world only if the server has none, then the server keeps its own saves. `Off`: never touch the world. |
 | `World.WorldName` | empty | World to replace. Empty = the server's own `-world` name. |
+| `Control.VirtualPlayers` | `true` | Lets Player 1's client bring in virtual players (Bjornita). They get no admin rights and leave with Player 1. |
 | `World.KeepBackups` | `3` | Replaced worlds kept in `testlab_world_backups` beside the save folders. `0` = keep none. |
 
 The replaced world is moved to the backup folder, never deleted outright (unless `KeepBackups` is `0`). If preparing the lab world fails, the server starts with the world it already has. **Do not point this at a world you care about:** `FreshEveryStart` replaces the server's world on every start. Use a test server.

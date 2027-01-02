@@ -212,7 +212,7 @@ owner round trips complete.
 | `peerChat` | `peer`, `text` | She types: plain text, `/s` `/shout`, `/w` `/whisper`, `/say`, or an emote (`/wave`, `/sit`, ...) |
 | `peerEmote`, `peerPing`, `chatClear` | `peer`, `emote` or `stop` / `peer`, position or `to` / - | Her emote; her map ping; forget the chat record and inboxes |
 | `pvp`, `peerPvp` | `on` / `peer`, `on` | Your PvP; hers (what her client's SetPVP writes) |
-| `attack` | `target` (her name, a tag), `weapon` (give + equip), `secondary`, `finish` (false = return mid-swing so a `peerAnim` check sees it) | You swing with the game's attack code; the hit goes to her client, which applies the PvP rule |
+| `attack` | `target` (her name, a tag), `weapon` (give + equip), `secondary`, `finish` (false = return mid-swing so a `peerAnim` check sees it), `retry` (seconds to wait until your character can swing, 2) | You swing with the game's attack code; the hit goes to her client, which applies the PvP rule |
 | `peerAttack` | `peer`, `target` (default `me`), `weapon` or `damage` + `type`, `ignorePvp` | She hits: the RPC_Damage her client's attack sends |
 | `peerHealth` | `peer`, `health`, `max` | Her health (a downed player 2 is brought back) |
 
@@ -227,6 +227,18 @@ ping, `contains`, `count` / `max`), `peerHeard` (what reached HER, same fields),
 emote or `none`).
 PvP checks: `pvp` (`who` me / her name, `expect`), `health` (`who`, then `expect` / `min` / `max` in HP, `hurt` true/false,
 or `downed`: player 2 reached 0 HP. Her death is recorded, not played out, since it would run on this game).
+
+With a real Player 2 on a dedicated server, `peerAnim`, `emote`, `pvp`, `health` and `peerConnected` also take `player2`: they
+read her character as it arrived in Player 1's game, which is the check that catches a pose or state a mod forgot to sync.
+`player2` (or `player1`, in a step sent with `"on": "player2"`) also works as a `target`; she must be loaded near you, so bring
+her over first (`{ "do": "teleport", "on": "player2", "to": "player1" }`). The other `peer...` steps drive a virtual
+player (in the local test world, or connected by the server mod); send a real one the plain step with `"on": "player2"` instead.
+The reset between tests also resets her.
+
+One real player on a dedicated server: `peerJoin` works there too (the server mod connects Bjornita). With no real Player 2
+connected she also stands in for `"on": "player2"` steps: `chat`, `pvp`, `attack`, `teleport`, `wait`, `ping`, `reset`. A test
+with any other such step needs a real second game (her own config, UI, mod code) and is skipped, naming the step.
+`[Connect] Player2` = `Auto` (default) / `Real` / `Virtual`.
 
 Good network tests:
 - the owner refuses a stranger's request;

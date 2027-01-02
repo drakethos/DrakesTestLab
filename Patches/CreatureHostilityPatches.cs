@@ -32,3 +32,25 @@ internal static class BaseAI_SetAlerted_Patch
 {
     private static bool Prefix(BaseAI __instance, bool alert) => !(alert && CreatureHostility.Suppress(__instance));
 }
+
+/// <summary>
+/// No creature attacks a player who stands in a "no monsters" area, and it runs from one nearby. The start temple is such an
+/// area and the lab's arena lies beside it, so with CreaturesHostile on creatures picked a target and then walked off. In the
+/// local test world the setting therefore lifts these areas too.
+/// </summary>
+[HarmonyPatch]
+internal static class EffectArea_NoMonsters_Patch
+{
+    private static System.Collections.Generic.IEnumerable<System.Reflection.MethodBase> TargetMethods()
+    {
+        foreach (var name in new[] { "IsPointInsideNoMonsterArea", "IsPointCloseToNoMonsterArea" })
+            if (AccessTools.Method(typeof(EffectArea), name) is { } m)
+                yield return m;
+    }
+
+    private static void Postfix(ref EffectArea? __result)
+    {
+        if (__result != null && !CreatureHostilityState.CombatRun && !CreatureHostilityState.Enabled && ZNet.instance != null && ZNet.instance.IsServer())
+            __result = null;
+    }
+}

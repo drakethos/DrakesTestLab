@@ -1,0 +1,12 @@
+{
+  "name": "SS-04 skipped: a step only a real Player 2 can do",
+  "timeout": 60,
+  "steps": [
+    {
+      "do": "hook",
+      "on": "player2",
+      "name": "testlab.gear.describe",
+      "connectTimeout": 1
+    }
+  ]
+}

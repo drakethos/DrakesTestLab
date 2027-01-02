@@ -65,8 +65,11 @@ internal sealed class SessionTab : ToolboxTab
         Ui.Header("Console");
         Ui.Hint("Runs any Valheim console command (the output shows in the F5 console).");
         GUILayout.BeginHorizontal();
-        _command = GUILayout.TextField(_command);
-        if (GUILayout.Button("Run", GUILayout.Width(70)) || EnterPressed())
+        // the box grows with a long command; Enter in it (a new line) runs the command
+        var typed = Ui.GrowField(_command, true);
+        var enter = typed.IndexOf('\n') >= 0;
+        _command = typed.Replace("\r", "").Replace("\n", "");
+        if (GUILayout.Button("Run", GUILayout.Width(70)) || enter || EnterPressed())
             RunCommand();
         GUILayout.EndHorizontal();
 

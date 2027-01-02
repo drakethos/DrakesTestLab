@@ -128,6 +128,8 @@ internal static class LabCoat
         skin.sharedMesh = mesh;
         skin.sharedMaterials = new[] { coatMaterial };
         skin.localBounds = mesh.bounds;
+        // the bounds follow the root bone, not the cloth: without this the coat is culled in some close-ups
+        skin.updateWhenOffscreen = true;
 
         // The dropped item (vanilla: a folded tunic "log") shows the coat lying face up.
         var log = clone.transform.Find("log");
@@ -190,6 +192,28 @@ internal static class LabCoat
         public float[] normals = Array.Empty<float>();
         public float[] uvs = Array.Empty<float>();
         public int[] triangles = Array.Empty<int>();
+        /// <summary>How many of the triangles are drawn; those after them are cloth hidden under the pockets, kept for the fit only.</summary>
+        public int shown;
+
+        public int[] Shown()
+        {
+            var drawn = new int[shown > 0 ? shown * 3 : triangles.Length];
+            Array.Copy(triangles, drawn, drawn.Length);
+            return drawn;
+        }
+        /// <summary>For each vertex, the point of the coat's shell it hangs on. Pockets, lapels, buttons and cut edges are fitted and
+        /// skinned through that point, so they stay on the cloth in every pose instead of finding their own patch of skin.</summary>
+        public int[] anchorIndex = Array.Empty<int>();
+        public float[] anchors = Array.Empty<float>();
+        public float[] anchorNormals = Array.Empty<float>();
+    }
+
+    private static Vector3[] Vectors(float[] flat)
+    {
+        var list = new Vector3[flat.Length / 3];
+        for (var i = 0; i < list.Length; i++)
+            list[i] = new Vector3(flat[i * 3], flat[i * 3 + 1], flat[i * 3 + 2]);
+        return list;
     }
 
     /// <summary>
@@ -215,7 +239,7 @@ internal static class LabCoat
         flat.vertices = vertices;
         flat.normals = normals;
         flat.uv = uvs;
-        flat.triangles = json.triangles;
+        flat.triangles = json.Shown();
         flat.RecalculateBounds();
 
         var normalMatrix = rootToMesh.inverse.transpose;
@@ -227,7 +251,7 @@ internal static class LabCoat
             meshNormals[i] = normalMatrix.MultiplyVector(normals[i]).normalized;
         }
 
-        var triangles = (int[])json.triangles.Clone();
+        var triangles = json.Shown();
         if (rootToMesh.determinant < 0f)
             for (var t = 0; t + 2 < triangles.Length; t += 3)
                 (triangles[t + 1], triangles[t + 2]) = (triangles[t + 2], triangles[t + 1]);
@@ -238,12 +262,12 @@ internal static class LabCoat
         // body's bone weights from the nearest skin (so cloth and skin bend together in every pose), and push any cloth
         // vertex that sits inside the skin back out along the skin normal. VisEquipment binds attach_skin to the body's
         // bones array, so the body's bind poses are exactly the ones the coat must use.
-        var fit = FitToBody(tunic, vertices, normals, rootToMesh);
+        var fit = FitToBody(tunic, vertices, normals, json, rootToMesh);
         if (fit != null)
         {
             skinned.vertices = fit.Value.vertices;
             skinned.normals = fit.Value.normals;
-            var tris = (int[])json.triangles.Clone();
+            var tris = json.Shown();
             if (fit.Value.mirrored)
                 for (var t = 0; t + 2 < tris.Length; t += 3)
                     (tris[t + 1], tris[t + 2]) = (tris[t + 2], tris[t + 1]);
@@ -310,8 +334,12 @@ internal static class LabCoat
         public bool mirrored;
     }
 
-    private static Fit? FitToBody(SkinnedMeshRenderer tunic, Vector3[] rootVerts, Vector3[] rootNormals, Matrix4x4 rootToMesh)
+    private static Fit? FitToBody(SkinnedMeshRenderer tunic, Vector3[] coatVerts, Vector3[] coatNormals, MeshJson json, Matrix4x4 rootToMesh)
     {
+        // The fit runs on the anchors (or on the vertices themselves for art without them); the vertices follow at the end.
+        var anchored = json.anchorIndex.Length == coatVerts.Length && json.anchors.Length > 0;
+        var rootVerts = anchored ? Vectors(json.anchors) : coatVerts;
+        var rootNormals = anchored ? Vectors(json.anchorNormals) : coatNormals;
         var body = BodySource();
         var bodyMesh = body != null ? body.sharedMesh : null;
         if (body == null || bodyMesh == null)
@@ -387,6 +415,260 @@ internal static class LabCoat
         float pushed = 0f, worst = 0f;
         var pushedCount = 0;
 
+        // Below the hips the coat hangs as a skirt. Skin weights would glue each side to one leg and tear it down the middle,
+        // so there it follows the hips and, more towards the hem, the leg on its side: the open front panels most (a stride
+        // pushes them), the back less. Blended in over the hip line so the coat stays one piece of cloth.
+        var toRoot = toBody.inverse;
+        Vector3 BoneOrigin(int i) => toRoot.MultiplyPoint3x4(bodyBind[i].inverse.MultiplyPoint3x4(Vector3.zero));
+        var legA = IndexOf(bodyBones, "LeftUpLeg");
+        var legB = IndexOf(bodyBones, "RightUpLeg");
+        var legs = legA >= 0 && legB >= 0;
+        if (legs && BoneOrigin(legA).x > BoneOrigin(legB).x)
+            (legA, legB) = (legB, legA); // legA: the leg on the -x side
+        void Skirt(Dictionary<int, float> w, Vector3 at, float sum)
+        {
+            var part = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(SkirtTop, SkirtFull, at.y));
+            if (!legs || part <= 0f)
+                return;
+            // how much of the skin right under this spot moves with the legs: over the thighs the front has to move as much,
+            // or a leg set forward comes through the cloth
+            float skinA = 0f, skinB = 0f;
+            foreach (var pair in w)
+            {
+                if (IsUnder(bodyBones, pair.Key, legA)) skinA += pair.Value;
+                else if (IsUnder(bodyBones, pair.Key, legB)) skinB += pair.Value;
+            }
+
+            foreach (var key in new List<int>(w.Keys))
+                w[key] *= 1f - part;
+            var depth = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(SkirtTop, HemHeight, at.y));
+            var front = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.10f, 0.10f, at.z));
+            var follow = Mathf.Max(depth * Mathf.Lerp(0.55f, 0.95f, front), front * Mathf.Clamp01((skinA + skinB) / sum));
+            var right = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.10f, 0.10f, at.x));
+            Add(w, bh, (1f - follow) * part * sum);
+            Add(w, legA, follow * (1f - right) * part * sum);
+            Add(w, legB, follow * right * part * sum);
+        }
+
+        // Pockets, lapels and buttons are laid on the cloth, with points of their own. Fitted one by one they moved and bent a
+        // little differently from the coarse cloth below, which then came through (a dark patch on the hip pocket). Each of
+        // their points takes the movement and the bones of the spot of cloth it lies on.
+        void RideOnCloth()
+        {
+            if (!anchored)
+                return;
+            var onCloth = new bool[coatVerts.Length];
+            for (var i = 0; i < coatVerts.Length; i++)
+                onCloth[i] = (coatVerts[i] - rootVerts[json.anchorIndex[i]]).sqrMagnitude < 2e-4f * 2e-4f;
+            var faces = new List<(int a, int b, int c, Vector3 mid)>();
+            var isCloth = new bool[count];
+            for (var t = 0; t + 2 < json.triangles.Length; t += 3)
+            {
+                int i = json.triangles[t], j = json.triangles[t + 1], k = json.triangles[t + 2];
+                if (!onCloth[i] || !onCloth[j] || !onCloth[k])
+                    continue;
+                int a = json.anchorIndex[i], b = json.anchorIndex[j], c = json.anchorIndex[k];
+                if (a == b || b == c || a == c)
+                    continue;
+                isCloth[a] = isCloth[b] = isCloth[c] = true;
+                faces.Add((a, b, c, (rootVerts[a] + rootVerts[b] + rootVerts[c]) / 3f));
+            }
+
+            Vector3 Moved(int a) => outVerts[a] - toBody.MultiplyPoint3x4(rootVerts[a]);
+            for (var v = 0; v < count; v++)
+            {
+                if (isCloth[v])
+                    continue;
+                var p = rootVerts[v];
+                var best = 0.015f;
+                (int a, int b, int c) on = (-1, -1, -1);
+                var at = Vector3.zero;
+                foreach (var f in faces)
+                {
+                    if ((f.mid - p).sqrMagnitude > 0.09f * 0.09f)
+                        continue;
+                    Vector3 e0 = rootVerts[f.b] - rootVerts[f.a], e1 = rootVerts[f.c] - rootVerts[f.a], q = p - rootVerts[f.a];
+                    float d00 = Vector3.Dot(e0, e0), d01 = Vector3.Dot(e0, e1), d11 = Vector3.Dot(e1, e1), d20 = Vector3.Dot(q, e0), d21 = Vector3.Dot(q, e1);
+                    var det = d00 * d11 - d01 * d01;
+                    if (det < 1e-12f)
+                        continue;
+                    var y = (d11 * d20 - d01 * d21) / det;
+                    var z = (d00 * d21 - d01 * d20) / det;
+                    if (y < -0.02f || z < -0.02f || y + z > 1.02f)
+                        continue;
+                    var off = (q - e0 * y - e1 * z).magnitude;
+                    if (off >= best)
+                        continue;
+                    best = off;
+                    on = (f.a, f.b, f.c);
+                    at = new Vector3(1f - y - z, y, z);
+                }
+
+                if (on.a < 0)
+                    continue;
+                outVerts[v] = toBody.MultiplyPoint3x4(p) + Moved(on.a) * at.x + Moved(on.b) * at.y + Moved(on.c) * at.z;
+                var acc = new Dictionary<int, float>();
+                foreach (var (w, part) in new[] { (weights[on.a], at.x), (weights[on.b], at.y), (weights[on.c], at.z) })
+                {
+                    Add(acc, w.boneIndex0, w.weight0 * part);
+                    Add(acc, w.boneIndex1, w.weight1 * part);
+                    Add(acc, w.boneIndex2, w.weight2 * part);
+                    Add(acc, w.boneIndex3, w.weight3 * part);
+                }
+                weights[v] = TopFour(acc);
+            }
+        }
+
+        // The fit above is for standing still. A thigh set forward bulges out further than the cloth over it, so the skirt is
+        // also tried on with the legs bent a little each way, and let out where a leg would come through.
+        string ClearTheLegs()
+        {
+            if (!legs)
+                return "";
+            const float clear = 0.014f, cap = 0.06f, reach = 0.05f;
+            var hipA = BoneOrigin(legA);
+            var hipB = BoneOrigin(legB);
+            var skinAt = new List<(Vector3 p, Vector3 n, float a, float b)>();
+            for (var i = 0; i < bodyVerts.Length; i++)
+            {
+                var p = toRoot.MultiplyPoint3x4(bodyVerts[i]);
+                if (p.y < 0.45f || p.y > 1.12f)
+                    continue;
+                var (a, b, rest) = Legs(bodyWeights[i]);
+                if (a + b + rest > 0.5f)
+                    skinAt.Add((p, toBody.transpose.MultiplyVector(bodyNormals[i]).normalized, a, b));
+            }
+
+            (float a, float b, float rest) Legs(BoneWeight w)
+            {
+                float a = 0f, b = 0f, rest = 0f;
+                void One(int bone, float amount)
+                {
+                    if (amount <= 0f) return;
+                    if (IsUnder(bodyBones, bone, legA)) a += amount;
+                    else if (IsUnder(bodyBones, bone, legB)) b += amount;
+                    else if (bone == bh) rest += amount;
+                }
+                One(w.boneIndex0, w.weight0); One(w.boneIndex1, w.weight1); One(w.boneIndex2, w.weight2); One(w.boneIndex3, w.weight3);
+                return (a, b, rest);
+            }
+
+            var cloth = new List<(int v, Vector3 p, Vector3 n, float a, float b)>();
+            for (var v = 0; v < count; v++)
+            {
+                var p = toRoot.MultiplyPoint3x4(outVerts[v]);
+                if (p.y < 0.58f || p.y > 1.08f || Mathf.Abs(p.x) > 0.34f)
+                    continue;
+                var (a, b, rest) = Legs(weights[v]);
+                if (a + b + rest > 0.5f)
+                    cloth.Add((v, p, rootNormals[v].normalized, a, b));
+            }
+
+            // The fit moved single points, and the cloth is coarse: a point that went further than its neighbours stuck out through
+            // the pocket sewn on top. Even the skirt out first, so cloth and pockets move as one surface.
+            float Region(Vector3 p) => Mathf.SmoothStep(0f, 1f, (1.08f - p.y) / 0.08f);
+            var near = new (int k, float w)[cloth.Count][];
+            for (var i = 0; i < cloth.Count; i++)
+            {
+                var list = new List<(int, float)>();
+                var at0 = rootVerts[cloth[i].v];
+                for (var k = 0; k < cloth.Count; k++)
+                {
+                    var q = rootVerts[cloth[k].v];
+                    var d = (q - at0).sqrMagnitude;
+                    if (d < reach * reach * 4f && Vector3.Dot(cloth[k].n, cloth[i].n) > 0.2f)
+                        list.Add((k, Mathf.Exp(-d / (reach * reach))));
+                }
+                near[i] = list.ToArray();
+            }
+            var even = new Vector3[cloth.Count];
+            for (var i = 0; i < cloth.Count; i++)
+            {
+                var sum = Vector3.zero;
+                var total = 0f;
+                foreach (var (k, w) in near[i]) { sum += (cloth[k].p - rootVerts[cloth[k].v]) * w; total += w; }
+                even[i] = Vector3.Lerp(cloth[i].p, rootVerts[cloth[i].v] + sum / total, Region(cloth[i].p));
+            }
+            // The same for the bones: copied from the nearest skin they jump from point to point at the groin, which frayed the
+            // front edges in a stride.
+            var calm = new BoneWeight[cloth.Count];
+            for (var i = 0; i < cloth.Count; i++)
+            {
+                var bones = new Dictionary<int, float>();
+                var region = Region(cloth[i].p);
+                void Mix(BoneWeight w, float amount)
+                {
+                    Add(bones, w.boneIndex0, w.weight0 * amount);
+                    Add(bones, w.boneIndex1, w.weight1 * amount);
+                    Add(bones, w.boneIndex2, w.weight2 * amount);
+                    Add(bones, w.boneIndex3, w.weight3 * amount);
+                }
+                var total = 0f;
+                foreach (var (_, w) in near[i]) total += w;
+                foreach (var (k, w) in near[i]) Mix(weights[cloth[k].v], w / total * region);
+                Mix(weights[cloth[i].v], 1f - region);
+                calm[i] = TopFour(bones);
+            }
+            for (var i = 0; i < cloth.Count; i++)
+            {
+                weights[cloth[i].v] = calm[i];
+                var (a, b, _) = Legs(calm[i]);
+                cloth[i] = (cloth[i].v, even[i], cloth[i].n, a, b);
+            }
+
+            var push = new float[cloth.Count];
+            // leg angles in degrees: forward (+) or back, and out to the side; each also mirrored
+            foreach (var (one, other, wide) in new[] { (0f, 0f, 0f), (20f, -12f, 0f), (-12f, 20f, 0f), (32f, -20f, 0f), (-20f, 32f, 0f), (14f, 14f, 10f), (28f, 28f, 10f) })
+            {
+                var ra = Quaternion.Euler(-one, 0f, -wide);
+                var rb = Quaternion.Euler(-other, 0f, wide);
+                Vector3 Move(Vector3 p, float a, float b) => p + (ra * (p - hipA) + hipA - p) * a + (rb * (p - hipB) + hipB - p) * b;
+                Vector3 Turn(Vector3 n, float a, float b) => (n * (1f - a - b) + ra * n * a + rb * n * b).normalized;
+                var moved = new List<(Vector3 p, Vector3 n)>(skinAt.Count);
+                foreach (var s in skinAt)
+                    moved.Add((Move(s.p, s.a, s.b), Turn(s.n, s.a, s.b)));
+                for (var i = 0; i < cloth.Count; i++)
+                {
+                    var c = cloth[i];
+                    var p = Move(c.p, c.a, c.b);
+                    var n = Turn(c.n, c.a, c.b);
+                    var best = float.MaxValue;
+                    var at = -1;
+                    for (var k = 0; k < moved.Count; k++)
+                    {
+                        var d = (moved[k].p - p).sqrMagnitude;
+                        if (d < best && Vector3.Dot(moved[k].n, n) > 0.3f) { best = d; at = k; }
+                    }
+                    if (at < 0 || best > 0.12f * 0.12f)
+                        continue;
+                    var need = clear - Vector3.Dot(p - moved[at].p, moved[at].n);
+                    if (need > 0f)
+                        push[i] = Mathf.Max(push[i], Mathf.Min(cap, need / Mathf.Max(0.5f, Vector3.Dot(n, moved[at].n))));
+                }
+            }
+
+            // let out softly: what one spot needs its whole neighbourhood gives, evened out again, and both sides alike
+            var most = 0f;
+            var wide2 = new float[cloth.Count];
+            for (var i = 0; i < cloth.Count; i++)
+                for (var k = 0; k < cloth.Count; k++)
+                {
+                    var q = rootVerts[cloth[k].v];
+                    var at0 = rootVerts[cloth[i].v];
+                    if (Mathf.Min((q - at0).sqrMagnitude, (new Vector3(-q.x, q.y, q.z) - at0).sqrMagnitude) < reach * reach)
+                        wide2[i] = Mathf.Max(wide2[i], push[k]);
+                }
+            for (var i = 0; i < cloth.Count; i++)
+            {
+                float sum = 0f, total = 0f;
+                foreach (var (k, w) in near[i]) { sum += wide2[k] * w; total += w; }
+                var give = sum / total * Region(cloth[i].p);
+                most = Mathf.Max(most, give);
+                outVerts[cloth[i].v] = toBody.MultiplyPoint3x4(cloth[i].p + cloth[i].n * give);
+            }
+            return $", let out up to {most * 100f:F1} cm for moving legs ({cloth.Count} points)";
+        }
+
         for (var v = 0; v < count; v++)
         {
             var p = toBody.MultiplyPoint3x4(tunicVerts[v]);
@@ -455,13 +737,34 @@ internal static class LabCoat
                 worst = Mathf.Max(worst, move);
             }
 
+            Skirt(acc, rootVerts[v], total);
             weights[v] = TopFour(acc);
             outVerts[v] = p;
             cache[key] = (p, weights[v]);
         }
 
+        var opened = ClearTheLegs();
+
+        RideOnCloth();
+
+        if (anchored)
+        {
+            // every vertex rides on its anchor: same push-out, same bones
+            var verts = new Vector3[coatVerts.Length];
+            var norms = new Vector3[coatVerts.Length];
+            var skin = new BoneWeight[coatVerts.Length];
+            for (var v = 0; v < verts.Length; v++)
+            {
+                var a = json.anchorIndex[v];
+                verts[v] = toBody.MultiplyPoint3x4(coatVerts[v]) + (outVerts[a] - toBody.MultiplyPoint3x4(rootVerts[a]));
+                norms[v] = normalMatrix.MultiplyVector(coatNormals[v]).normalized;
+                skin[v] = weights[a];
+            }
+            (outVerts, outNormals, weights) = (verts, norms, skin);
+        }
+
         // Push-outs move single vertices; neighbours that share a position already moved together through the cache.
-        var note = $"body weights, {mapping} ({bodyVerts.Length} skin verts, {cache.Count} cloth points, pushed {pushedCount} out of the skin, worst {worst / unitsPerMetre * 100f:F1} cm, avg {(pushedCount > 0 ? pushed / pushedCount / unitsPerMetre * 100f : 0f):F1} cm)";
+        var note = $"body weights, {mapping} ({bodyVerts.Length} skin verts, {cache.Count} cloth points, pushed {pushedCount} out of the skin, worst {worst / unitsPerMetre * 100f:F1} cm, avg {(pushedCount > 0 ? pushed / pushedCount / unitsPerMetre * 100f : 0f):F1} cm)" + opened;
         return new Fit { vertices = outVerts, normals = outNormals, bindposes = bodyBind, weights = weights, note = note, mirrored = toBody.determinant < 0f };
     }
 
@@ -490,8 +793,14 @@ internal static class LabCoat
         return bw;
     }
 
-    /// <summary>Height of the coat's hem in the art (prefab root space, metres): below the knee.</summary>
-    private const float HemHeight = 0.43f;
+    private static bool IsUnder(Transform[] bones, int bone, int ancestor) =>
+        bones[bone] != null && bones[ancestor] != null && bones[bone].IsChildOf(bones[ancestor]);
+
+    /// <summary>Height of the coat's hem in the art (prefab root space, metres): mid-thigh, above the knee.</summary>
+    private const float HemHeight = 0.60f;
+
+    /// <summary>The coat starts to hang free of the skin at the first height and does so fully from the second (metres).</summary>
+    private const float SkirtTop = 1.02f, SkirtFull = 0.88f;
 
     private static readonly string[] SpineChain ={ "Hips", "Spine", "Spine1", "Spine2", "Neck" };
 

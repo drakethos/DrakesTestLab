@@ -36,6 +36,7 @@ internal static class Control
     public static void Register(ZRoutedRpc rpc)
     {
         rpc.Register<string, string, string>(Rpc, OnCtl);
+        VirtualPlayers.Register(rpc);
         // by now every mod has loaded, so the config sync copies they carry exist and can be traced
         if (LabServerPlugin.Harmony_ != null)
             SyncDebug.Install(LabServerPlugin.Harmony_);
@@ -74,6 +75,11 @@ internal static class Control
             return LabConfig.QueriesEnabled.Value
                 ? Query.Run(sender, cmd, a)
                 : (false, "server queries are off: set Control.Queries = true in the server's com.drakemods.testlab.server.cfg and restart");
+
+        if (VirtualPlayers.Handles(cmd))
+            return LabConfig.VirtualPlayers.Value
+                ? VirtualPlayers.Run(sender, cmd, a)
+                : (false, "virtual players are off: set Control.VirtualPlayers = true in the server's com.drakemods.testlab.server.cfg and restart");
 
         if (!LabConfig.ControlEnabled.Value)
             return (false, "server control is off: set Control.Enabled = true in the server's com.drakemods.testlab.server.cfg and restart");

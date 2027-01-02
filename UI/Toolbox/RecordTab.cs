@@ -70,7 +70,7 @@ internal sealed class RecordTab : ToolboxTab
                 ("Check what I look at", Recorder.CheckLookedAt),
                 ("Screenshot here", Recorder.Screenshot));
             GUILayout.BeginHorizontal();
-            _checkText = GUILayout.TextField(_checkText);
+            _checkText = Ui.GrowField(_checkText);
             if (GUILayout.Button("Check this text is on screen", GUILayout.Width(210)))
             {
                 Recorder.CheckText(_checkText);
@@ -78,7 +78,7 @@ internal sealed class RecordTab : ToolboxTab
             }
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
-            _note = GUILayout.TextField(_note);
+            _note = Ui.GrowField(_note);
             if (GUILayout.Button("Add a note to the report", GUILayout.Width(210)))
             {
                 Recorder.Note(_note);

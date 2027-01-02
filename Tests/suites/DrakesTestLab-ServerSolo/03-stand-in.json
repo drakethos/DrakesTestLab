@@ -1,0 +1,28 @@
+{
+  "name": "SS-03 a test written for a real Player 2 runs with Bjornita",
+  "timeout": 120,
+  "steps": [
+    {
+      "do": "teleport",
+      "on": "player2",
+      "to": "player1",
+      "connectTimeout": 1
+    },
+    {
+      "do": "chat",
+      "on": "player2",
+      "text": "/s player two here",
+      "connectTimeout": 1
+    },
+    {
+      "do": "pvp",
+      "on": "player2"
+    },
+    {
+      "do": "check",
+      "check": "chatSeen",
+      "type": "shout",
+      "contains": "player two here"
+    }
+  ]
+}

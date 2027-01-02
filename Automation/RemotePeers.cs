@@ -34,6 +34,15 @@ internal static class RemotePeers
 
     private static readonly Dictionary<string, (bool Ok, string Detail)> Results = new();
 
+    /// <summary>
+    /// This client's server is the dedicated one. <see cref="LoopTest"/>: the lab's own test of the server path, with the server mod
+    /// loaded in the game that hosts the world ([Dev] RunOnHost in its config), so both halves talk inside one game.
+    /// </summary>
+    public static bool OnServer => ServerConnect.Active || LoopTest;
+    public static bool LoopTest;
+
+    private static bool CanAskServer => ZRoutedRpc.instance != null && ZNet.instance != null && (LoopTest || (ServerConnect.Active && !ZNet.instance.IsServer()));
+
     public static bool IsRemote(Dictionary<string, object?> step) =>
         step.Str("on").Equals("player2", StringComparison.OrdinalIgnoreCase);
 
@@ -52,7 +61,157 @@ internal static class RemotePeers
         rpc.Register<string, string>("DTL_Run", OnRun);
         rpc.Register<string, bool, string>("DTL_Result", OnResult);
         rpc.Register<string, bool, string>("DTL_CtlResult", OnCtlResult);
+        ServerPeers.Register(rpc);
         CtlResults.Clear();
+        OtherUid = 0L;
+        Player2Used = false;
+        _player2Missing = false;
+    }
+
+    // ------------------------------------------------------------------ the other real player, as this client sees it
+
+    /// <summary>The network id of the other lab client (Player 2 on Player 1's game and the other way round); 0 = not known yet.</summary>
+    public static long OtherUid { get; private set; }
+
+    /// <summary>
+    /// The other real player's character in this game: "player1" / "player2" (the role that is not this client's), or a character
+    /// name. Null when that is not a name for a real player here, or the character is not loaded near you.
+    /// </summary>
+    public static Player? OtherPlayer(string name)
+    {
+        if (!OnServer)
+            return null;
+        var byRole = IsOtherRole(name);
+        foreach (var p in Player.GetAllPlayers())
+        {
+            if (p == null || p == Player.m_localPlayer)
+                continue;
+            // two lab clients often use the same character name: a role goes by the network id
+            if (byRole ? OwnerOf(p) == OtherUid && OtherUid != 0L : p.GetPlayerName().Equals(name, StringComparison.OrdinalIgnoreCase))
+                return p;
+        }
+
+        return null;
+    }
+
+    /// <summary>True for "player1" / "player2" when that role is the other client's.</summary>
+    public static bool IsOtherRole(string name) =>
+        OnServer && !name.Equals(Role, StringComparison.OrdinalIgnoreCase)
+        && (name.Equals(Player1, StringComparison.OrdinalIgnoreCase) || name.Equals(Player2, StringComparison.OrdinalIgnoreCase));
+
+    private static long OwnerOf(Player p)
+    {
+        var view = p.GetComponent<ZNetView>();
+        return view != null && view.IsValid() ? view.GetZDO().GetOwner() : 0L;
+    }
+
+    // ------------------------------------------------------------------ is there a Player 2, and is it clean?
+
+    /// <summary>Player 2 has run a step since its last reset, so the next test's reset has to reach it as well.</summary>
+    public static bool Player2Used { get; private set; }
+
+    // no Player 2 the last time we waited for one: later tests ask once instead of waiting again
+    private static bool _player2Missing;
+
+    /// <summary>True when any step or check of the test, also inside blocks and "agree" reads, needs the real Player 2.</summary>
+    public static bool NeedsPlayer2(SuiteDef suite, TestDef test)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        bool Needs(object? node)
+        {
+            switch (node)
+            {
+                case Dictionary<string, object?> d:
+                    if (IsRemote(d) || d.Str("party").Trim().Equals("player2", StringComparison.OrdinalIgnoreCase))
+                        return true;
+                    if (d.First("do", "action", "step").Equals("serverConfig", StringComparison.OrdinalIgnoreCase) && d.Bool("player2", true))
+                        return true;
+                    return d.Values.Any(Needs);
+                case List<object?> list:
+                    return list.Any(Needs);
+                case string s:
+                    return suite.Blocks.TryGetValue(s, out var block) && seen.Add(s) && block.Steps.Any(Needs);
+                default:
+                    return false;
+            }
+        }
+
+        return test.Steps.Any(Needs) || test.Asserts.Any(Needs);
+    }
+
+    /// <summary>
+    /// Before a test that needs the real Player 2: waits for it (the longest "connectTimeout" of the test's steps, 30 s by default)
+    /// and calls <paramref name="missing"/> with the reason when there is none, so the test is skipped. A server without the lab's
+    /// server mod, or a refused role, is a setup mistake: that is left for the test's own step to fail on.
+    /// </summary>
+    public static IEnumerator WaitForPlayer2(SuiteDef suite, TestDef test, RunContext ctx, Action<string> missing)
+    {
+        if (!OnServer)
+        {
+            missing("needs a real Player 2 on a dedicated server ([Bootstrap] Target = Server); this is a local world");
+            yield break;
+        }
+
+        var mode = TestLabConfig.Instance.ConnectPlayer2.Value;
+        if (mode == Player2Mode.Virtual)
+        {
+            var only = StandInOr(suite, test, ctx, missing, "[Connect] Player2 = Virtual");
+            while (only.MoveNext())
+                yield return only.Current;
+            yield break;
+        }
+
+        var wait = _player2Missing ? 0f : test.Steps.Where(IsRemote).Select(s => s.Num("connectTimeout", 30f)).DefaultIfEmpty(30f).Max();
+        string? failure = null;
+        var ping = Capture(RunRemote(new Dictionary<string, object?> { ["on"] = "player2", ["do"] = "ping", ["timeout"] = 10f, ["connectTimeout"] = wait }, ctx), f => failure = f);
+        while (ping.MoveNext())
+            yield return ping.Current;
+
+        _player2Missing = failure != null && failure.Contains(NoPlayer2);
+        if (!_player2Missing)
+            yield break;
+        var gone = $"no Player 2 connected{(wait > 0f ? $" after {wait:0} s" : "")}";
+        if (mode == Player2Mode.Real)
+        {
+            missing(gone + " (start the second client with [Connect] Role = Player2)");
+            yield break;
+        }
+
+        var stand = StandInOr(suite, test, ctx, missing, gone);
+        while (stand.MoveNext())
+            yield return stand.Current;
+    }
+
+    // one real player: Bjornita does Player 2's part when it is something a virtual player can do, else the test is skipped
+    private static IEnumerator StandInOr(SuiteDef suite, TestDef test, RunContext ctx, Action<string> missing, string why)
+    {
+        var real = ServerPeers.NeedsReal(suite, test);
+        if (real.Length > 0)
+        {
+            missing($"{why}, and a virtual player cannot do '{real}': it runs in Player 2's own game (start a second client with [Connect] Role = Player2)");
+            yield break;
+        }
+
+        string? failure = null;
+        var join = Capture(ServerPeers.BringStandIn(ctx), f => failure = f);
+        while (join.MoveNext())
+            yield return join.Current;
+        if (failure != null)
+            missing($"{why}, and the virtual player could not join: {failure}");
+    }
+
+    /// <summary>The reset between tests, on Player 2: sent only when a test needs it or the last one used it. A Player 2 that has
+    /// left is nobody to reset; any other trouble goes to the log and the test runs.</summary>
+    public static IEnumerator ResetPlayer2(RunContext ctx)
+    {
+        string? failure = null;
+        var reset = Capture(RunRemote(new Dictionary<string, object?> { ["on"] = "player2", ["do"] = "reset", ["timeout"] = 15f, ["connectTimeout"] = 0f }, ctx), f => failure = f);
+        while (reset.MoveNext())
+            yield return reset.Current;
+        Player2Used = false;
+        ctx.LastResult = null;
+        if (failure != null && !failure.Contains(NoPlayer2))
+            TestLabPlugin.Log?.LogWarning("Player 2 was not reset before this test: " + failure);
     }
 
     private static readonly Dictionary<string, (bool Ok, string Detail)> CtlResults = new();
@@ -112,7 +271,9 @@ internal static class RemotePeers
 
         // Player 2: ask it to read its own copy until it matches
         float? p2 = null;
-        if (step.Bool("player2", true))
+        if (ServerPeers.StandIn != null)
+            ctx.Log("  Player 2 is virtual and has no copy of the setting: only Player 1's was checked");
+        else if (step.Bool("player2", true))
         {
             var remote = new Dictionary<string, object?>
             {
@@ -307,7 +468,7 @@ internal static class RemotePeers
     /// the step's result; "expect" / "contains" / "notContains" on the step fail it when the answer does not match.</summary>
     public static IEnumerator RunServer(Dictionary<string, object?> step, RunContext ctx)
     {
-        if (!ServerConnect.Active || ZRoutedRpc.instance == null || ZNet.instance == null || ZNet.instance.IsServer())
+        if (!CanAskServer)
             throw new StepFailed("a server step needs server connect mode ([Bootstrap] Target = Server) as Player 1.");
 
         var roleWait = Time.realtimeSinceStartup + 10f;
@@ -355,7 +516,7 @@ internal static class RemotePeers
     }
 
     // Commands and answers are only trusted from the server: a client cannot address another one past it.
-    private static bool FromServer(long sender) => ZNet.instance?.GetServerPeer()?.m_uid == sender;
+    internal static bool FromServer(long sender) => LoopTest ? sender == ZDOMan.GetSessionID() : ZNet.instance?.GetServerPeer()?.m_uid == sender;
 
     private static void OnRole(long sender, string role, string message)
     {
@@ -393,7 +554,7 @@ internal static class RemotePeers
     /// Fails the step when there is no answer or Player 2 reports a failure.</summary>
     public static IEnumerator RunRemote(Dictionary<string, object?> step, RunContext ctx)
     {
-        if (!ServerConnect.Active || ZRoutedRpc.instance == null || ZNet.instance == null || ZNet.instance.IsServer())
+        if (!CanAskServer)
             throw new StepFailed("a step with \"on\": \"player2\" needs server connect mode ([Bootstrap] Target = Server) as Player 1.");
 
         // the hello is sent as the client spawns; the answer is a round trip away
@@ -405,8 +566,19 @@ internal static class RemotePeers
                 ? $"this client is {(Role.Length > 0 ? Role : "not assigned a role")} ({RoleMessage}); only {Player1} sends commands to {Player2}."
                 : $"the server never answered the role request: is DrakesTestLabServer installed on the server?");
 
+        if (ServerPeers.StandIn != null)
+        {
+            var mine = ServerPeers.RunAsStandIn(step, ctx);
+            while (mine != null && mine.MoveNext())
+                yield return mine.Current;
+            yield break;
+        }
+
         var remote = new Dictionary<string, object?>(step);
         remote.Remove("on");
+        // so that "player1" in this step means me over there, whatever our characters are called
+        remote["fromPeer"] = ZDOMan.GetSessionID().ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Player2Used = true;
 
         // Player 2 has none of my tags: name the object by prefab and say where I have it ("around"), so its nearest
         // object of that prefab to that spot is the same one
@@ -442,6 +614,8 @@ internal static class RemotePeers
 
             if (result.Ok)
             {
+                if (remote.First("do", "action", "step").Equals("ping", StringComparison.OrdinalIgnoreCase))
+                    ReadPeerId(result.Detail);
                 ctx.LastResult = result.Detail;
                 ctx.Log("player 2: " + (result.Detail.Length > 0 ? result.Detail : "ok"));
                 yield break;
@@ -459,6 +633,14 @@ internal static class RemotePeers
     }
 
     // ------------------------------------------------------------------ Player 2: run what the server sends
+
+    // a pong ends with "(peer 123)": who Player 2 is on the network (a client older than this answers without it)
+    private static void ReadPeerId(string pong)
+    {
+        var at = pong.LastIndexOf("(peer ", StringComparison.Ordinal);
+        if (at >= 0 && long.TryParse(pong.Substring(at + 6).TrimEnd(')'), out var uid))
+            OtherUid = uid;
+    }
 
     private static void OnRun(long sender, string id, string stepJson)
     {
@@ -488,6 +670,10 @@ internal static class RemotePeers
             yield break;
         }
 
+        if (long.TryParse(step.Str("fromPeer"), out var from))
+            OtherUid = from;
+        step.Remove("fromPeer");
+
         var ok = true;
         var detail = "";
         IEnumerator? routine = null;
@@ -509,7 +695,7 @@ internal static class RemotePeers
         try
         {
             if (step.First("do", "action", "step").Equals("ping", StringComparison.OrdinalIgnoreCase))
-                detail = "pong from " + (Player.m_localPlayer != null ? Player.m_localPlayer.GetPlayerName() : "(not spawned)");
+                detail = "pong from " + (Player.m_localPlayer != null ? Player.m_localPlayer.GetPlayerName() : "(not spawned)") + $" (peer {ZDOMan.GetSessionID()})";
             else
                 routine = Steps.Execute(step, ctx);
         }

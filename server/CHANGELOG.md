@@ -1,5 +1,9 @@
 # DrakesTestLabServer
 
+## Unreleased
+
+- **Virtual players** (`[Control] VirtualPlayers`, default on): the server can connect Bjornita as a second player for Player 1's tests, so one real player is enough. Needs the matching DrakesTestLab on the client.
+
 ## 0.1.1
 
 Control, queries and three-way asserts (works with DrakesTestLab 0.4.2 and newer).

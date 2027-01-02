@@ -139,7 +139,11 @@ internal static class LabBar
             Buttons.Add(("Stop & save", "", () => { Recorder.Stop(); ToolboxHost.ShowTab("Record"); }, true));
         }
 
-        const float width = 760f, height = 92f;
+        // as tall as its text needs: a long check question or step takes more rows instead of being cut off
+        var width = Mathf.Min(760f, Screen.width / scale - 20f);
+        var inner = width - Ui.CardStyle.padding.horizontal;
+        var height = Mathf.Max(92f, Ui.CardStyle.padding.vertical + GUI.skin.label.CalcHeight(new GUIContent(title), inner)
+                                    + Ui.HintStyle.CalcHeight(new GUIContent(detail), inner) + GUI.skin.button.CalcHeight(new GUIContent("X"), 100f) + 16f);
         // at the top over the game; at the bottom while the lab window is open, so it never covers the window's header
         var top = ToolboxHost.IsOpen ? Screen.height / scale - height - 14f : 14f;
         var rect = new Rect(Screen.width / scale / 2f - width / 2f, top, width, height);

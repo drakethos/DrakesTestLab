@@ -160,7 +160,12 @@ internal static class Ui
         skin.textField.normal.textColor = skin.textField.focused.textColor = skin.textField.hover.textColor = Text;
         skin.textField.fontSize = 13;
         skin.textArea.normal.background = skin.textArea.focused.background = skin.textField.normal.background;
-        skin.textArea.normal.textColor = skin.textArea.focused.textColor = Text;
+        skin.textArea.hover.background = skin.textField.normal.background;
+        skin.textArea.normal.textColor = skin.textArea.focused.textColor = skin.textArea.hover.textColor = Text;
+        skin.textArea.border = skin.textField.border;
+        skin.textArea.padding = skin.textField.padding;
+        skin.textArea.fontSize = skin.textField.fontSize;
+        skin.textArea.wordWrap = true;
 
         skin.toggle.fontSize = 13;
         skin.toggle.richText = true;
@@ -317,11 +322,23 @@ internal static class Ui
         return value;
     }
 
+    /// <summary>
+    /// A text box that wraps and gets taller as you type, instead of scrolling one line sideways. Enter adds no line unless
+    /// <paramref name="multiline"/> (the value is one line of text that merely shows on several rows).
+    /// </summary>
+    public static string GrowField(string value, bool multiline, params GUILayoutOption[] options)
+    {
+        var next = GUILayout.TextArea(value, options);
+        return multiline || next == value ? next : next.Replace("\r", "").Replace("\n", "");
+    }
+
+    public static string GrowField(string value, params GUILayoutOption[] options) => GrowField(value, false, options);
+
     public static string Field(string label, string value, float labelWidth = 90)
     {
         GUILayout.BeginHorizontal();
         GUILayout.Label(label, GUILayout.Width(labelWidth));
-        value = GUILayout.TextField(value);
+        value = GrowField(value);
         GUILayout.EndHorizontal();
         return value;
     }

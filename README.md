@@ -9,6 +9,8 @@ Part of the **DrakeMods** collection. **Full documentation: [the wiki](https://g
 > ## Early release
 > Back up anything you care about, and if something misbehaves please [open an issue](https://github.com/drakethos/DrakesTestLab/issues) with your `BepInEx/LogOutput.log`.
 
+![A bald viking in the lab coat and lab glasses, holding up the clipboard with his lab notes](https://raw.githubusercontent.com/drakethos/DrakesTestLab/main/docs/images/lab-viking.jpg)
+
 ![The test arena: the roofed house with every crafting station, fire pits under the cauldron, ketill and spit](https://raw.githubusercontent.com/drakethos/DrakesTestLab/main/docs/images/arena-house.jpg)
 
 ---
@@ -43,9 +45,13 @@ until you leave it.
 | `backdrop pine wood`, `light evening` | by name (backdrops also 1 to 10, light also 0 to 1) |
 | `bring Skeleton`, `spawn Goblin`, `clear` | bring up a loaded creature or NPC, make any prefab, send all back |
 | `me away`, `me mark`, `me face`, `me -2 2.5` | your character: out of the shot, on the mark, facing the camera, or at x z |
+| `sun 0.5` | how strong the sun is, 0 to 1; 1 = the game's own (glaring on white things) |
+| `me clipboard show` | hold the clipboard with its page to the camera; `read` = the usual way |
+| `me hair none`, `me beard Beard5` | another hair or beard for the picture, or none; leaving photo mode puts yours back |
 | `camera 15 4 1.2 5`, `camera off` | yaw from the newest subject's front, distance, height looked at, pitch |
 | `ui hide`, `ui show`, `ui only InventoryGui` | `only` keeps one open window: a game UI object, or part of a mod window's name |
 | `shot my-picture 2` | a PNG in the photos folder or at a full path; 2 = twice the window's size. Wait about half a second before the next command |
+| `cutout my-icon 1024` | the newest subject (or you) alone on a transparent square, from where the camera is: for icons |
 
 ---
 
@@ -121,6 +127,7 @@ Test your mod on a real dedicated server with two real players.
 - **DrakesTestLabServer** (separate package, **server only**) gives the server a fresh lab world on every start and hands out the roles. Install it on the dedicated server, never on a client.
 - **Server connect mode.** In the lab config set `[Bootstrap] Target = Server`, `[Connect] Address = <server public IP>:<port>` and `[Connect] Password`. The lab skips the local world and joins the server. If it cannot connect it writes a failed result and closes the game.
 - **Player 1 runs the tests, Player 2 follows.** Start one client with `[Connect] Role = Player2` (it runs no tests) and the other as `Player1`. In a test case, mark any step `"on": "player2"` to run it on the second client, for example `{ "do": "interact", "on": "player2", "target": "chest" }`. `ping` checks Player 2 is there. The `DrakesTestLab-Player2` suite shows it: Player 2 opens Player 1's chest and is refused a private one.
+- **Only one player?** Leave the second client out: the server brings in Bjornita, a virtual Player 2 who joins, chats, moves and fights. Tests that need a real second game are skipped with the reason.
 - **Same mods everywhere.** The server and both clients need the same game version and the same mods, or the game reports "incompatible version".
 - **Crossplay server.** The server runs with crossplay (PlayFab) on, because a Game Pass / Xbox client only speaks PlayFab. Use the server's **public** IP and port.
 
@@ -164,7 +171,7 @@ Details and the design: [docs/MULTIPLAYER.md](https://github.com/drakethos/Drake
 - **Fires:** one button refuels every fire and fuel-driven cooking station, or keeps them topped up.
 - **Standard kit, on spawn:** the **lab coat**, the **clipboard** and the **glasses** are in your inventory from the moment you spawn, no craft or console command needed. Turn any of them off in the config (`[Gear] GiveOnSpawn`, `[Experimental] GiveOnSpawn`) to leave just that one out of the starting kit, or turn off the item itself (`[Gear] LabGear`, `[Experimental] LabCoat`) to remove it entirely.
 - **Lab gear:** a **clipboard** (`Drake_Clipboard`, a tool) and **black lab glasses** (`Drake_LabGlasses`, utility slot), free to craft by hand or handed out from the Player tab. The two do different jobs: the **glasses read, the clipboard writes**. Hold the clipboard and **left click** to copy what you look at (its prefab, place and every value it saves), **shift + left click** to paste the newest copy onto something else, and **right click** to open the editor: set health, max health, level, tamed and name, stack, quality, durability, variant, crafter, sign text, fuel, door, ward, picked, position and rotation, or any raw ZDO value (with a filter); paste a copy, spawn a copy with the same values (a chest with the same contents, a creature with the same level), go there, repair, hurt, destroy. Copies are kept in `config/DrakesTestLab/clipboard.json`. Wear the glasses (you can see them on your face) for a readout card by the crosshair of anything in sight: prefab, ZDO id and owner, builder, health and support, creature level and faction, item quality / durability / crafter / custom data, chest contents, fuel, door and ward state, sign text, plant growth, the components on the object, biome and height of the ground.
-- **Lab coat:** a white chest-slot cosmetic (`Drake_LabCoat`) built from the vanilla tunic. Free to craft by hand or handed out from the Player tab's "Lab coat" button or `testlab.labcoat`.
+- **Lab coat:** a mid-thigh white coat for the chest slot (`Drake_LabCoat`), with sleeves, lapels and pockets. Free to craft by hand or handed out from the Player tab's "Lab coat" button or `testlab.labcoat`.
 
 ![Cauldron and mead ketill standing over lit fire pits, cooking spit alongside](https://raw.githubusercontent.com/drakethos/DrakesTestLab/main/docs/images/fire-stations.jpg)
 

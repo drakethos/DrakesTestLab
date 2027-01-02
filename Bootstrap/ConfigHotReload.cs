@@ -49,7 +49,8 @@ internal sealed class ConfigHotReload : IDisposable
     /// <summary>Runs a reload the watcher asked for, on the main thread. Called every frame by the plugin.</summary>
     public static void RunPending()
     {
-        if (!_pending)
+        // a test's own settings are in memory only: re-reading the files in the middle of a run would wipe them
+        if (!_pending || Automation.TestRunner.Running)
             return;
         _pending = false;
         ReloadNow();
@@ -85,7 +86,6 @@ internal sealed class ConfigHotReload : IDisposable
             }
 
             TestLabConfig.Bind(TestLabPlugin.Instance.Config);
-            CreatureHostilityState.Enabled = !TestLabConfig.Instance.CreaturesHostile.Value;
 
             if (TestLabConfig.Instance.WarmTierChanged())
             {

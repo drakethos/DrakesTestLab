@@ -21,6 +21,9 @@ internal static class GearArt
         return File.Exists(path) ? File.ReadAllText(path) : null;
     }
 
+    /// <summary>A text file of the art: the dev folder's when there is one, else the embedded copy.</summary>
+    public static string ReadText(string name) => System.Text.Encoding.UTF8.GetString(ReadBytes(name));
+
     private static byte[] ReadBytes(string name)
     {
         var dev = Path.Combine(DevFolder, name);

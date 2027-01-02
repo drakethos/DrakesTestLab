@@ -1,0 +1,256 @@
+{
+  "name": "LC-02 lab coat and glasses together: face, run, crouch, sit",
+  "timeout": 180,
+  "steps": [
+    {
+      "do": "clearInventory"
+    },
+    {
+      "do": "wait",
+      "seconds": 0.5
+    },
+    {
+      "do": "teleport",
+      "x": 6,
+      "z": 4,
+      "yaw": 180
+    },
+    {
+      "do": "invoke",
+      "method": "DrakesTestLab.Util.OrbitCamera.Stage",
+      "args": [
+        0.5,
+        14
+      ]
+    },
+    {
+      "do": "give",
+      "prefab": "Drake_LabCoat",
+      "equip": true
+    },
+    {
+      "do": "give",
+      "prefab": "Drake_LabGlasses",
+      "equip": true
+    },
+    {
+      "do": "check",
+      "check": "equipped",
+      "prefab": "Drake_LabCoat",
+      "label": "coat is worn"
+    },
+    {
+      "do": "check",
+      "check": "equipped",
+      "prefab": "Drake_LabGlasses",
+      "label": "glasses are worn"
+    },
+    {
+      "do": "wait",
+      "seconds": 1.5
+    },
+    {
+      "do": "invoke",
+      "method": "DrakesTestLab.Util.OrbitCamera.View",
+      "args": [
+        0,
+        1.72,
+        0.85,
+        3
+      ]
+    },
+    {
+      "do": "wait",
+      "seconds": 0.4
+    },
+    {
+      "do": "screenshot",
+      "name": "wear-face-front",
+      "clean": true
+    },
+    {
+      "do": "invoke",
+      "method": "DrakesTestLab.Util.OrbitCamera.View",
+      "args": [
+        45,
+        1.72,
+        0.85,
+        3
+      ]
+    },
+    {
+      "do": "wait",
+      "seconds": 0.4
+    },
+    {
+      "do": "screenshot",
+      "name": "wear-face-left",
+      "clean": true
+    },
+    {
+      "do": "invoke",
+      "method": "DrakesTestLab.Util.OrbitCamera.View",
+      "args": [
+        90,
+        1.72,
+        0.85,
+        3
+      ]
+    },
+    {
+      "do": "wait",
+      "seconds": 0.4
+    },
+    {
+      "do": "screenshot",
+      "name": "wear-face-side",
+      "clean": true
+    },
+    {
+      "do": "invoke",
+      "method": "DrakesTestLab.Util.OrbitCamera.View",
+      "args": [
+        35,
+        1.0,
+        2.6,
+        6
+      ]
+    },
+    {
+      "do": "wait",
+      "seconds": 0.4
+    },
+    {
+      "do": "screenshot",
+      "name": "wear-three",
+      "clean": true
+    },
+    {
+      "do": "pressKey",
+      "button": "Crouch"
+    },
+    {
+      "do": "wait",
+      "seconds": 1.0
+    },
+    {
+      "do": "invoke",
+      "method": "DrakesTestLab.Util.OrbitCamera.View",
+      "args": [
+        35,
+        0.8,
+        2.6,
+        6
+      ]
+    },
+    {
+      "do": "wait",
+      "seconds": 0.4
+    },
+    {
+      "do": "screenshot",
+      "name": "wear-crouch",
+      "clean": true
+    },
+    {
+      "do": "pressKey",
+      "button": "Crouch"
+    },
+    {
+      "do": "wait",
+      "seconds": 0.6
+    },
+    {
+      "do": "chat",
+      "text": "/sit"
+    },
+    {
+      "do": "wait",
+      "seconds": 2.5
+    },
+    {
+      "do": "invoke",
+      "method": "DrakesTestLab.Util.OrbitCamera.View",
+      "args": [
+        35,
+        0.6,
+        2.6,
+        8
+      ]
+    },
+    {
+      "do": "wait",
+      "seconds": 0.4
+    },
+    {
+      "do": "screenshot",
+      "name": "wear-sit",
+      "clean": true
+    },
+    {
+      "do": "wait",
+      "seconds": 0.3
+    },
+    {
+      "do": "invoke",
+      "method": "DrakesTestLab.Util.OrbitCamera.View",
+      "args": [
+        60,
+        1.0,
+        2.6,
+        6
+      ]
+    },
+    {
+      "do": "pressKey",
+      "button": "AutoRun"
+    },
+    {
+      "do": "wait",
+      "seconds": 0.8
+    },
+    {
+      "do": "screenshot",
+      "name": "wear-run-1",
+      "clean": true
+    },
+    {
+      "do": "wait",
+      "seconds": 0.35
+    },
+    {
+      "do": "screenshot",
+      "name": "wear-run-2",
+      "clean": true
+    },
+    {
+      "do": "wait",
+      "seconds": 0.35
+    },
+    {
+      "do": "screenshot",
+      "name": "wear-run-3",
+      "clean": true
+    },
+    {
+      "do": "pressKey",
+      "button": "Jump"
+    },
+    {
+      "do": "invoke",
+      "method": "DrakesTestLab.Cosmetics.LabCoat.Describe",
+      "args": []
+    },
+    {
+      "do": "invoke",
+      "method": "DrakesTestLab.Util.OrbitCamera.Off",
+      "args": []
+    }
+  ],
+  "asserts": [
+    {
+      "check": "noErrors",
+      "source": "DrakesTestLab"
+    }
+  ]
+}

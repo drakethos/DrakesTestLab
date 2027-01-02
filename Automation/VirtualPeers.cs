@@ -8,90 +8,6 @@ using UnityEngine;
 
 namespace DrakesTestLab.Automation;
 
-/// <summary>
-/// One end of an in-memory connection. Packages sent here arrive at the other end (after an optional delay, or dropped
-/// at random), the way a network socket would deliver them. The game's own ZRpc reads and writes it.
-/// </summary>
-internal sealed class LoopSocket : ISocket
-{
-    private readonly Queue<(float At, byte[] Data)> _inbox = new();
-    private readonly string _name;
-    private LoopSocket? _other;
-    private bool _closed;
-
-    /// <summary>Delay (seconds) and loss (0..1) for packages this end sends.</summary>
-    public float Latency;
-    public float DropRate;
-
-    /// <summary>What GetSendQueueSize reports. A large value stops the server streaming world data (ZDOs) to this end.</summary>
-    public int ReportedQueueSize;
-
-    /// <summary>
-    /// What GetHostName reports: for a real connection, the platform user id the server lists the player under
-    /// (ZNet.UpdatePlayerList). Without a valid one, the game refuses to send that player chat ("Failed to send chat message").
-    /// </summary>
-    public string HostName = "";
-
-    private LoopSocket(string name) => _name = name;
-
-    public static (LoopSocket Server, LoopSocket Client) Pair(string name)
-    {
-        var server = new LoopSocket("virtual:" + name);
-        var client = new LoopSocket("virtual-server");
-        server._other = client;
-        client._other = server;
-        return (server, client);
-    }
-
-    public bool IsConnected() => !_closed;
-
-    public void Send(ZPackage pkg)
-    {
-        if (_closed || _other == null || _other._closed)
-            return;
-        if (DropRate > 0f && UnityEngine.Random.value < DropRate)
-            return;
-        // ZRpc reuses its package buffer, so copy the bytes now
-        _other._inbox.Enqueue((Time.realtimeSinceStartup + Latency, pkg.GetArray()));
-    }
-
-    public ZPackage? Recv()
-    {
-        if (_inbox.Count == 0 || _inbox.Peek().At > Time.realtimeSinceStartup)
-            return null;
-        return new ZPackage(_inbox.Dequeue().Data);
-    }
-
-    public bool GotNewData() => _inbox.Count > 0 && _inbox.Peek().At <= Time.realtimeSinceStartup;
-    public int GetSendQueueSize() => ReportedQueueSize;
-    public int GetCurrentSendRate() => 0;
-    public bool IsHost() => false;
-    public void Dispose() => Close();
-
-    public void Close()
-    {
-        _closed = true;
-        if (_other != null)
-            _other._closed = true;
-    }
-
-    public string GetEndPointString() => _name;
-    public void GetAndResetStats(out int totalSent, out int totalRecv) { totalSent = 0; totalRecv = 0; }
-
-    public void GetConnectionQuality(out float localQuality, out float remoteQuality, out int ping, out float outByteSec, out float inByteSec)
-    {
-        localQuality = remoteQuality = 1f;
-        ping = (int)(Latency * 1000f);
-        outByteSec = inByteSec = 0f;
-    }
-
-    public ISocket? Accept() => null;
-    public int GetHostPort() => 0;
-    public bool Flush() => true;
-    public string GetHostName() => HostName.Length > 0 ? HostName : _name;
-    public void VersionMatch() { }
-}
-
 /// <summary>A routed RPC the server sent to a virtual player.</summary>
 internal sealed class PeerMessage
 {
@@ -115,6 +31,12 @@ internal sealed class VirtualPeer
     public string Name = "";
     public long PlayerId;
     public long Uid;
+    /// <summary>
+    /// Connected at the dedicated server instead of in this game (<see cref="ServerPeers"/>): the server mod holds her connection
+    /// and hands on what it receives; her character is the one this client got over the network. The socket fields are then null.
+    /// </summary>
+    public bool Hosted;
+    public float Latency;
     public ZNetPeer ServerPeer = null!;
     public LoopSocket ServerSocket = null!;
     public LoopSocket ClientSocket = null!;
@@ -133,7 +55,7 @@ internal sealed class VirtualPeer
     public bool Proxy = true;
     private long _msgCounter = 1;
 
-    public bool Connected => ServerPeer != null && ServerSocket.IsConnected() && ZNet.instance != null && ZNet.instance.GetPeers().Contains(ServerPeer);
+    public bool Connected => Hosted ? VirtualPeers.All.Contains(this) && PuppetZdo != null && ZDOMan.instance?.GetZDO(PuppetZdo.m_uid) != null : ServerPeer != null && ServerSocket.IsConnected() && ZNet.instance != null && ZNet.instance.GetPeers().Contains(ServerPeer);
 
     public GameObject? Puppet
     {
@@ -164,10 +86,13 @@ internal sealed class VirtualPeer
         var pkg = new ZPackage();
         data.Serialize(pkg);
         VirtualPeers.Remember(method);
-        ClientRpc.Invoke("RoutedRPC", pkg);
+        if (Hosted)
+            ServerPeers.Send(this, pkg);
+        else
+            ClientRpc.Invoke("RoutedRPC", pkg);
     }
 
-    public void OnRoutedRpc(ZRpc rpc, ZPackage pkg)
+    public void OnRoutedRpc(ZRpc? rpc, ZPackage pkg)
     {
         var data = new ZRoutedRpc.RoutedRPCData();
         data.Deserialize(pkg);
@@ -259,7 +184,7 @@ internal static class VirtualPeers
     public static string NameOf(int hash) => Names.TryGetValue(hash, out var n) ? n : "#" + hash;
 
     public static VirtualPeer? Find(string name) =>
-        All.Find(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        ServerPeers.StandIn is { } standIn && name.Equals(RemotePeers.Player2, StringComparison.OrdinalIgnoreCase) ? standIn : All.Find(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Connects a virtual player like a client that passed the handshake (ZNet's own peer setup), with a puppet character at <paramref name="pos"/>.</summary>
     public static VirtualPeer Join(string name, Vector3 pos, bool puppet, float latency, float drop, bool streamWorld, bool proxy = true)
@@ -288,10 +213,11 @@ internal static class VirtualPeers
             Name = who.Name,
             PlayerId = who.Id,
             // stable per name, far from real session ids
-            Uid = 7_000_000_000_000L + (who.Name.GetStableHashCode() & 0x7FFFFFFF),
+            Uid = UidOf(who.Name),
             ServerPeer = peer,
             ServerSocket = serverSocket,
             ClientSocket = clientSocket,
+            Latency = latency,
             Proxy = proxy
         };
 
@@ -327,6 +253,10 @@ internal static class VirtualPeers
         return vp;
     }
 
+    public static bool IsVirtualUid(long uid) => uid is >= 7_000_000_000_000L and <= 7_000_000_000_000L + 0x7FFFFFFF;
+
+    public static long UidOf(string name) => 7_000_000_000_000L + (name.GetStableHashCode() & 0x7FFFFFFF);
+
     /// <summary>A remote player's character: the Player prefab on a ZDO this peer owns, with its player id and name.</summary>
     private static ZDO SpawnPuppet(VirtualPeer vp, WardTools.Identity who, Vector3 pos)
     {
@@ -345,6 +275,15 @@ internal static class VirtualPeers
         zdo.SetDistant(view.m_distant);
         zdo.Set(ZDOVars.s_playerID, vp.PlayerId);
         zdo.Set(ZDOVars.s_playerName, vp.Name);
+        Dress(zdo, who);
+        zdo.SetOwner(vp.Uid);
+        vp.ServerPeer.m_characterID = zdo.m_uid;
+        return zdo;
+    }
+
+    /// <summary>The look on her character's ZDO.</summary>
+    public static void Dress(ZDO zdo, WardTools.Identity who)
+    {
         // the look a remote player's VisEquipment reads (model, hair, colours) from the roster entry
         if (who.Model >= 0)
             zdo.Set("ModelIndex".GetStableHashCode(), who.Model);
@@ -356,9 +295,6 @@ internal static class VirtualPeers
             zdo.Set("HairColor".GetStableHashCode(), hairColor);
         if (who.SkinColor is { } skinColor)
             zdo.Set("SkinColor".GetStableHashCode(), skinColor);
-        zdo.SetOwner(vp.Uid);
-        vp.ServerPeer.m_characterID = zdo.m_uid;
-        return zdo;
     }
 
     /// <summary>A Steam id for a virtual player (a fixed offset from Steam's base id plus their player id), unique per name.</summary>
@@ -395,7 +331,10 @@ internal static class VirtualPeers
     {
         if (ZoneSystem.instance != null)
             pos.y = ZoneSystem.instance.GetGroundHeight(pos);
-        vp.ServerPeer.m_refPos = pos;
+        if (vp.Hosted)
+            ServerPeers.Tell("virtual.move", vp, pos);
+        else
+            vp.ServerPeer.m_refPos = pos;
         if (vp.PuppetZdo != null)
         {
             vp.PuppetZdo.SetPosition(pos);
@@ -410,6 +349,12 @@ internal static class VirtualPeers
     {
         All.Remove(vp);
         PeerPose.Forget(vp);
+        if (vp.Hosted)
+        {
+            ServerPeers.Tell("virtual.leave", vp, Vector3.zero, removePuppet);
+            return;
+        }
+
         try
         {
             if (ZNet.instance != null && ZNet.instance.GetPeers().Contains(vp.ServerPeer))
@@ -439,7 +384,7 @@ internal static class VirtualPeers
             Leave(vp);
     }
 
-    private static void EnsurePump()
+    internal static void EnsurePump()
     {
         if (_pump != null)
             return;
@@ -456,6 +401,8 @@ internal static class VirtualPeers
             for (var i = All.Count - 1; i >= 0; i--)
             {
                 var vp = All[i];
+                if (vp.Hosted)
+                    continue;
                 if (vp.ClientRpc.Update(Time.deltaTime) == ZRpc.ErrorCode.Disconnected)
                 {
                     TestLabPlugin.Log?.LogInfo($"Virtual player {vp.Name} was disconnected by the server.");

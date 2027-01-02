@@ -24,23 +24,27 @@ public class LabServerPlugin : BaseUnityPlugin
     // used by the server.quit control command (through Invoke, so it runs after the answer is sent)
     private void QuitNow() => Application.Quit();
 
+    private void Update() => VirtualPlayers.Tick(Time.deltaTime);
+
     private void Awake()
     {
         Log = Logger;
         Instance = this;
 
         // batchmode = the dedicated server. Anything else is a client that should never run this.
-        if (!Application.isBatchMode)
+        LabConfig.Bind(Config);
+        var onHost = !Application.isBatchMode && LabConfig.RunOnHost.Value;
+        if (!Application.isBatchMode && !onHost)
         {
             Logger.LogInfo($"{ModName} is a server-only mod: not a dedicated server, so it stays inactive.");
             return;
         }
 
-        LabConfig.Bind(Config);
-        Logger.LogInfo($"{ModName} {Version}: dedicated server detected.");
+        Logger.LogInfo($"{ModName} {Version}: {(onHost ? "running in a hosting game (Dev.RunOnHost)" : "dedicated server detected")}.");
 
         // Awake runs before the server loads its world, so the lab world can be put in place first.
-        LabWorld.Prepare(Info.Location);
+        if (!onHost)
+            LabWorld.Prepare(Info.Location);
 
         // Player 1 / Player 2 roles and the command relay between them (see Roles.cs).
         var harmony = new Harmony(GUID);

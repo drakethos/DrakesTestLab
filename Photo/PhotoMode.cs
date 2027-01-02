@@ -26,7 +26,7 @@ internal static class PhotoMode
     private const float Altitude = 120f;
 
     /// <summary>The backdrop faces the late-morning sun from a little to one side, so subjects are lit from the camera's side.</summary>
-    private const float StageYaw = 300f;
+    internal const float StageYaw = 300f;
 
     public const string Weather = "Clear";
 
@@ -163,11 +163,18 @@ internal static class PhotoMode
         // removed objects leave the world on the next network tick; a save on logout comes sooner than that
         if (ZDOMan.instance != null)
             SendDestroyed?.Invoke(ZDOMan.instance);
+        if (_player != null)
+            RestoreLook(_player);
+        OwnLook.Clear();
         // a player who died on the stage respawns by the game's own rules: only the living one is walked home
         if (_player != null && _player == Player.m_localPlayer && !_player.IsDead())
             Place(_player, _homePos, _homeRot);
         _player = null;
         PhotoStage.Remove();
+        PhotoLight.Release();
+        PhotoLight.Strength = PhotoLight.DefaultStrength;
+        Gear.ClipboardHold.ShowPage = false;
+        Gear.ClipboardHold.Always = false;
         TestLabPlugin.Log?.LogInfo("Photo mode off: everything put back.");
     }
 
@@ -229,7 +236,7 @@ internal static class PhotoMode
         var dir = cam.transform.position - _player.transform.position;
         dir.y = 0f;
         if (dir.sqrMagnitude > 0.01f)
-            _player.transform.rotation = Quaternion.LookRotation(dir);
+            Place(_player, _player.transform.position, Quaternion.LookRotation(dir)); // with the look direction, or the game turns you back
     }
 
     // ---- who is in the picture ----
@@ -335,6 +342,41 @@ internal static class PhotoMode
     {
         if (On && _player != null)
             Place(_player.gameObject, PhotoStage.Point(new Vector3(Mathf.Clamp(x, -13f, 13f), 0.05f, Mathf.Clamp(z, -11f, 5f))), _player.transform.rotation);
+    }
+
+    // your own hair and beard, kept from the first change until photo mode is left
+    private static readonly Dictionary<string, object?> OwnLook = new();
+
+    /// <summary>Another hair or beard for the picture ("Hair5", "Beard12"; "none" shaves it). Leaving puts yours back.</summary>
+    public static bool SetLook(bool beard, string item)
+    {
+        if (!On || _player == null)
+            return false;
+        if (item.Equals("none", StringComparison.OrdinalIgnoreCase))
+            item = "";
+        else if (ObjectDB.instance == null || ObjectDB.instance.GetItemPrefab(item) == null)
+            return false;
+        // private in the live game, and 1.0 may keep a name hash where older builds keep the name: bind by name, pass what fits
+        var field = AccessTools.Field(typeof(Player), beard ? "m_beardItem" : "m_hairItem");
+        if (field == null)
+            return false;
+        if (!OwnLook.ContainsKey(field.Name))
+            OwnLook[field.Name] = field.GetValue(_player);
+        field.SetValue(_player, field.FieldType == typeof(string) ? item : (object)(item.Length == 0 ? 0 : item.GetStableHashCode()));
+        ShowLook(_player);
+        return true;
+    }
+
+    private static void ShowLook(Player p) => AccessTools.Method(typeof(Humanoid), "SetupEquipment")?.Invoke(p, null);
+
+    private static void RestoreLook(Player p)
+    {
+        if (OwnLook.Count == 0)
+            return;
+        foreach (var pair in OwnLook)
+            AccessTools.Field(typeof(Player), pair.Key)?.SetValue(p, pair.Value);
+        OwnLook.Clear();
+        ShowLook(p);
     }
 
     // ---- the scripted camera ----
@@ -573,6 +615,86 @@ internal static class PhotoMode
 
     private static string _shotFile = "";
     private static int _shotSize = 1;
+
+    /// <summary>
+    /// The subject alone (or you) on a transparent background, square, from where the camera is now: for icons. Drawn twice
+    /// in this frame, on black and on white; the difference is how much of each pixel is background.
+    /// </summary>
+    public static string Cutout(string file, int size)
+    {
+        var view = UnityEngine.Camera.main;
+        var target = MainSubject ?? (_player != null ? _player.transform : null);
+        if (!On || view == null || target == null)
+            throw new InvalidOperationException("no camera or nobody to cut out");
+        if (!file.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+            file += ".png";
+        file = Path.IsPathRooted(file) ? file : Path.Combine(PhotoFolder, file);
+        size = Mathf.Clamp(size, 128, 4096);
+        // at the end of the frame: between frames the arm that holds the clipboard is back in its plain animation pose
+        TestLabPlugin.Instance.StartCoroutine(AtEndOfFrame(() => DrawCutout(view, target, file, size)));
+        return file;
+    }
+
+    private static System.Collections.IEnumerator AtEndOfFrame(Action draw)
+    {
+        yield return new WaitForEndOfFrame();
+        try { draw(); }
+        catch (Exception ex) { TestLabPlugin.Log?.LogError("Cutout failed: " + ex.Message); }
+    }
+
+    private static void DrawCutout(UnityEngine.Camera view, Transform target, string file, int size)
+    {
+        var layers = 0;
+        foreach (var r in target.GetComponentsInChildren<Renderer>())
+            layers |= 1 << r.gameObject.layer;
+        var go = new GameObject("DrakesTestLab_Cutout");
+        var rt = new RenderTexture(size, size, 24, RenderTextureFormat.ARGB32) { antiAliasing = 8 };
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        try
+        {
+            var cam = go.AddComponent<UnityEngine.Camera>();
+            cam.enabled = false;
+            cam.transform.SetPositionAndRotation(view.transform.position, view.transform.rotation);
+            cam.fieldOfView = view.fieldOfView;
+            cam.nearClipPlane = 0.05f;
+            cam.farClipPlane = 40f;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.cullingMask = layers;
+            cam.targetTexture = rt;
+
+            Color[] Draw(Color background)
+            {
+                cam.backgroundColor = background;
+                cam.Render();
+                var before = RenderTexture.active;
+                RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, size, size), 0, 0);
+                RenderTexture.active = before;
+                return tex.GetPixels();
+            }
+
+            var dark = Draw(new Color(0f, 0f, 0f, 1f));
+            var bright = Draw(new Color(1f, 1f, 1f, 1f));
+            for (var i = 0; i < dark.Length; i++)
+            {
+                Color d = dark[i], b = bright[i];
+                var a = Mathf.Clamp01(1f - (b.r - d.r + b.g - d.g + b.b - d.b) / 3f);
+                dark[i] = a <= 0.004f ? Color.clear : new Color(Mathf.Clamp01(d.r / a), Mathf.Clamp01(d.g / a), Mathf.Clamp01(d.b / a), a);
+            }
+
+            tex.SetPixels(dark);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllBytes(file, tex.EncodeToPNG());
+        }
+        finally
+        {
+            UnityEngine.Object.Destroy(go);
+            UnityEngine.Object.Destroy(rt);
+            UnityEngine.Object.Destroy(tex);
+        }
+
+        TestLabPlugin.Log?.LogInfo("Cutout saved: " + file);
+    }
 
     /// <summary>A photo is being taken.</summary>
     public static bool Busy => _shotFrame >= 0;

@@ -34,6 +34,7 @@ internal sealed class GearHost : MonoBehaviour
     {
         Instance = this;
         RegisterHooks();
+        Automation.ServerPeers.RegisterHooks();
     }
 
     private static bool Active => LabGear.Enabled && (Clipboard.Held || Clipboard.Worn);
@@ -169,6 +170,9 @@ internal sealed class GearHost : MonoBehaviour
     {
         const string source = "DrakesTestLab";
         TestHooks.Register("testlab.gear.give", _ => { LabGear.GiveAll(); return true; }, source);
+        TestHooks.Register("testlab.gear.hold", a => ClipboardHold.Tune(Convert.ToString(a.TryGetValue("pose", out var w) ? w : "") ?? "", a), source);
+        TestHooks.Register("testlab.gear.holdInfo", _ => ClipboardHold.Describe(), source);
+        TestHooks.Register("testlab.gear.describe", _ => LabGear.Describe(), source);
         TestHooks.Register("testlab.gear.equip", _ => LabGear.EquipAll(), source);
         TestHooks.Register("testlab.gear.held", _ => { Clipboard.Refresh(); return Clipboard.Held; }, source);
         TestHooks.Register("testlab.gear.worn", _ => { Clipboard.Refresh(); return Clipboard.Worn; }, source);

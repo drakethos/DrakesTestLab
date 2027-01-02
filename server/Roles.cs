@@ -33,7 +33,9 @@ internal static class Roles
         LabServerPlugin.Log?.LogInfo("Role relay ready: DTL_Hello, DTL_Cmd, DTL_ResultUp.");
     }
 
-    private static bool Connected(long id) => ZNet.instance != null && ZNet.instance.GetPeer(id) != null;
+    // with [Dev] RunOnHost the game that hosts the world is a client too
+    private static bool Connected(long id) => ZNet.instance != null
+        && (ZNet.instance.GetPeer(id) != null || (LabConfig.RunOnHost.Value && id == ZDOMan.GetSessionID()));
 
     private static string NameOf(long id) => ZNet.instance?.GetPeer(id)?.m_playerName ?? id.ToString();
 
